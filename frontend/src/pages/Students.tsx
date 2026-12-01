@@ -199,7 +199,7 @@ export function Students() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {students.map((student) => (
                   <tr key={student.id} className="group transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <td className="px-5 py-3"><Link to={`/students/${student.id}`} className="flex items-center gap-3"><Avatar name={student.full_name} size={40} /><div><p className="font-semibold text-slate-800 group-hover:text-brand-600 dark:text-slate-100">{student.full_name}</p><p className="text-xs text-slate-400">{student.admission_number} · Age {student.age}</p></div></Link></td>
+                    <td className="px-5 py-3"><Link to={`/students/${student.id}`} className="flex items-center gap-3"><Avatar name={student.full_name} src={student.photo || undefined} size={40} /><div><p className="font-semibold text-slate-800 group-hover:text-brand-600 dark:text-slate-100">{student.full_name}</p><p className="text-xs text-slate-400">{student.admission_number} · Age {student.age}</p></div></Link></td>
                     <td className="hidden px-5 py-3 text-slate-600 md:table-cell dark:text-slate-300">—</td>
                     <td className="hidden px-5 py-3 text-slate-300 lg:table-cell">—</td>
                     <td className="px-5 py-3"><Badge tone={student.is_active ? 'emerald' : 'slate'}>{student.is_active ? 'Enrolled' : 'Inactive'}</Badge></td>
