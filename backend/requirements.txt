@@ -4,6 +4,8 @@ dj-database-url==3.0.1
 Django==6.0.7
 django-cors-headers==4.9.0
 django-filter==26.1
+django-storages==1.14.6
+boto3==1.42.26
 djangorestframework==3.17.1
 djangorestframework_simplejwt==5.5.1
 drf-spectacular==0.30.0
