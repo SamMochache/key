@@ -192,6 +192,13 @@ class ClassroomSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"term": "Term must belong to the selected academic year."})
         if attrs.get("capacity", getattr(self.instance, "capacity", 30)) <= 0:
             raise serializers.ValidationError({"capacity": "Capacity must be greater than zero."})
+        cambridge_stage = attrs.get("cambridge_stage", getattr(self.instance, "cambridge_stage", None))
+        montessori_level = attrs.get("montessori_level", getattr(self.instance, "montessori_level", None))
+        if cambridge_stage is not None and school is not None:
+            if cambridge_stage.programme.curriculum.school_id != school.id:
+                raise serializers.ValidationError({"cambridge_stage": "The Cambridge stage must belong to the selected institution."})
+        if montessori_level is not None and school is not None and montessori_level.school_id != school.id:
+            raise serializers.ValidationError({"montessori_level": "The Montessori level must belong to the selected institution."})
         if primary_teacher is not None:
             if school is None or primary_teacher.school_id != school.id:
                 raise serializers.ValidationError({

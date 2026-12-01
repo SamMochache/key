@@ -5,7 +5,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.identity.models import User
-from apps.schools.models import School
+from apps.schools.models import School, SchoolAdministrator
 from apps.enrollment.models import Enrollment
 from apps.teachers.models import Department, Teacher
 
@@ -28,6 +28,14 @@ class AcademicsApiTests(APITestCase):
             name="Primary",
             code="PRI",
         )
+        self.school_admin_user = User.objects.create_user(
+            email="school-admin@example.com",
+            password="StrongPassword123!",
+            first_name="School",
+            last_name="Admin",
+        )
+        SchoolAdministrator.objects.create(user=self.school_admin_user, school=self.school_a)
+
         self.teacher = Teacher.objects.create(
             user=self.teacher_user,
             school=self.school_a,
@@ -54,7 +62,7 @@ class AcademicsApiTests(APITestCase):
             gender="male",
         )
 
-        curriculum = Curriculum.objects.create(name="Cambridge Primary", version="1.0")
+        curriculum = Curriculum.objects.create(school=self.school_a, name="Cambridge Primary", version="1.0")
         programme = Programme.objects.create(curriculum=curriculum, name="Cambridge Primary")
         self.stage = CambridgeStage.objects.create(
             programme=programme,
@@ -229,3 +237,35 @@ class AcademicsApiTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+
+    def test_school_admin_only_sees_own_academic_catalog(self):
+        other_curriculum = Curriculum.objects.create(
+            school=self.school_b,
+            name="Other Institution Curriculum",
+        )
+        Subject.objects.create(
+            curriculum=other_curriculum,
+            name="Other Subject",
+            code="OTHER",
+        )
+
+        self.client.force_authenticate(self.school_admin_user)
+        curricula = self.client.get(reverse("curriculum-list"))
+        subjects = self.client.get(reverse("subject-list"))
+
+        self.assertEqual(curricula.status_code, status.HTTP_200_OK)
+        self.assertEqual(subjects.status_code, status.HTTP_200_OK)
+        self.assertEqual(curricula.data["count"], 1)
+        self.assertEqual(curricula.data["results"][0]["name"], "Cambridge Primary")
+        self.assertEqual(subjects.data["count"], 1)
+        self.assertEqual(subjects.data["results"][0]["code"], "MATH")
+
+    def test_school_admin_cannot_create_curriculum_for_another_school(self):
+        self.client.force_authenticate(self.school_admin_user)
+        response = self.client.post(
+            reverse("curriculum-list"),
+            {"school": str(self.school_b.id), "name": "Foreign Curriculum"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
