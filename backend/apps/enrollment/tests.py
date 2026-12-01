@@ -31,9 +31,12 @@ class EnrollmentApiTests(APITestCase):
             user=self.other_student_user, school=self.school_b, admission_number="B-001",
             admission_date=date(2026, 1, 1), date_of_birth=date(2018, 1, 1), gender="female"
         )
-        curriculum = Curriculum.objects.create(name="Cambridge Primary", version="1.0")
-        programme = Programme.objects.create(curriculum=curriculum, name="Cambridge Primary")
-        stage = CambridgeStage.objects.create(programme=programme, name="Stage 3", stage_number=3, display_order=3)
+        curriculum_a = Curriculum.objects.create(school=self.school_a, name="Cambridge Primary", version="1.0")
+        curriculum_b = Curriculum.objects.create(school=self.school_b, name="Cambridge Primary", version="1.0")
+        programme_a = Programme.objects.create(curriculum=curriculum_a, name="Cambridge Primary")
+        programme_b = Programme.objects.create(curriculum=curriculum_b, name="Cambridge Primary")
+        stage_a = CambridgeStage.objects.create(programme=programme_a, name="Stage 3", stage_number=3, display_order=3)
+        stage_b = CambridgeStage.objects.create(programme=programme_b, name="Stage 3", stage_number=3, display_order=3)
         self.year_a = AcademicYear.objects.create(
             school=self.school_a, name="2026", start_date=date(2026, 1, 1), end_date=date(2026, 12, 31), is_current=True
         )
@@ -47,11 +50,11 @@ class EnrollmentApiTests(APITestCase):
             academic_year=self.year_b, term_number=1, start_date=date(2026, 1, 1), end_date=date(2026, 4, 30), is_current=True
         )
         self.class_a = Classroom.objects.create(
-            school=self.school_a, academic_year=self.year_a, term=self.term_a, cambridge_stage=stage,
+            school=self.school_a, academic_year=self.year_a, term=self.term_a, cambridge_stage=stage_a,
             name="Ocean", code="OCEAN", capacity=25
         )
         self.class_b = Classroom.objects.create(
-            school=self.school_b, academic_year=self.year_b, term=self.term_b, cambridge_stage=stage,
+            school=self.school_b, academic_year=self.year_b, term=self.term_b, cambridge_stage=stage_b,
             name="Forest", code="FOREST", capacity=25
         )
         self.enrollment = Enrollment.objects.create(

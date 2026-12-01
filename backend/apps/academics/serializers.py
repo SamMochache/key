@@ -2,6 +2,7 @@ from django.db import transaction
 from rest_framework import serializers
 
 from apps.teachers.models import Teacher
+from apps.schools.models import School
 
 from .models import AcademicYear, CambridgeStage, Classroom, ClassroomTeacherAssignment, Curriculum, MontessoriLevel, Programme, StageSubject, Subject, Term
 
@@ -75,12 +76,27 @@ class TermSerializer(serializers.ModelSerializer):
 
 
 class CurriculumSerializer(serializers.ModelSerializer):
+    school = serializers.PrimaryKeyRelatedField(queryset=School.objects.all(), required=False, allow_null=True)
+    school_name = serializers.CharField(source="school.name", read_only=True)
     subject_count = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Curriculum
-        fields = ["id", "name", "description", "version", "is_active", "subject_count", "created_at", "updated_at"]
-        read_only_fields = ["id", "subject_count", "created_at", "updated_at"]
+        fields = ["id", "school", "school_name", "name", "description", "version", "is_active", "subject_count", "created_at", "updated_at"]
+        read_only_fields = ["id", "school_name", "subject_count", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        school = attrs.get("school", getattr(self.instance, "school", None))
+        if not _is_platform_admin(self):
+            current_school = _request_user_school(self)
+            if current_school is None:
+                raise serializers.ValidationError({"school": "Your account is not associated with an institution."})
+            if school is not None and school.id != current_school.id:
+                raise serializers.ValidationError({"school": "Curricula must belong to your institution."})
+            attrs["school"] = current_school
+        elif school is None:
+            raise serializers.ValidationError({"school": "Select the institution that owns this curriculum."})
+        return attrs
 
 
 class ProgrammeSerializer(serializers.ModelSerializer):
@@ -91,6 +107,11 @@ class ProgrammeSerializer(serializers.ModelSerializer):
         fields = ["id", "curriculum", "curriculum_name", "name", "description", "display_order", "is_active", "created_at", "updated_at"]
         read_only_fields = ["id", "curriculum_name", "created_at", "updated_at"]
 
+    def validate_curriculum(self, curriculum):
+        if not _is_platform_admin(self) and curriculum.school_id != getattr(_request_user_school(self), "id", None):
+            raise serializers.ValidationError("The curriculum must belong to your institution.")
+        return curriculum
+
 
 class SubjectSerializer(serializers.ModelSerializer):
     curriculum_name = serializers.CharField(source="curriculum.name", read_only=True)
@@ -99,6 +120,11 @@ class SubjectSerializer(serializers.ModelSerializer):
         model = Subject
         fields = ["id", "curriculum", "curriculum_name", "name", "code", "description", "is_core", "display_order", "is_active", "created_at", "updated_at"]
         read_only_fields = ["id", "curriculum_name", "created_at", "updated_at"]
+
+    def validate_curriculum(self, curriculum):
+        if not _is_platform_admin(self) and curriculum.school_id != getattr(_request_user_school(self), "id", None):
+            raise serializers.ValidationError("The curriculum must belong to your institution.")
+        return curriculum
 
 
 class CambridgeStageSerializer(serializers.ModelSerializer):
@@ -109,12 +135,33 @@ class CambridgeStageSerializer(serializers.ModelSerializer):
         fields = ["id", "programme", "programme_name", "name", "stage_number", "display_order", "is_active", "created_at", "updated_at"]
         read_only_fields = ["id", "programme_name", "created_at", "updated_at"]
 
+    def validate_programme(self, programme):
+        if not _is_platform_admin(self) and programme.curriculum.school_id != getattr(_request_user_school(self), "id", None):
+            raise serializers.ValidationError("The programme must belong to your institution.")
+        return programme
+
 
 class MontessoriLevelSerializer(serializers.ModelSerializer):
+    school = serializers.PrimaryKeyRelatedField(queryset=School.objects.all(), required=False, allow_null=True)
+    school_name = serializers.CharField(source="school.name", read_only=True)
+
     class Meta:
         model = MontessoriLevel
-        fields = ["id", "name", "code", "minimum_age", "maximum_age", "description", "display_order", "is_active", "created_at", "updated_at"]
-        read_only_fields = ["id", "created_at", "updated_at"]
+        fields = ["id", "school", "school_name", "name", "code", "minimum_age", "maximum_age", "description", "display_order", "is_active", "created_at", "updated_at"]
+        read_only_fields = ["id", "school_name", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        school = attrs.get("school", getattr(self.instance, "school", None))
+        if not _is_platform_admin(self):
+            current_school = _request_user_school(self)
+            if current_school is None:
+                raise serializers.ValidationError({"school": "Your account is not associated with an institution."})
+            if school is not None and school.id != current_school.id:
+                raise serializers.ValidationError({"school": "Montessori levels must belong to your institution."})
+            attrs["school"] = current_school
+        elif school is None:
+            raise serializers.ValidationError({"school": "Select the institution that owns this level."})
+        return attrs
 
 
 class StageSubjectSerializer(serializers.ModelSerializer):
@@ -125,6 +172,17 @@ class StageSubjectSerializer(serializers.ModelSerializer):
         model = StageSubject
         fields = ["id", "cambridge_stage", "stage_name", "subject", "subject_name", "weekly_lessons", "is_core", "display_order", "is_active", "created_at", "updated_at"]
         read_only_fields = ["id", "stage_name", "subject_name", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        stage = attrs.get("cambridge_stage", getattr(self.instance, "cambridge_stage", None))
+        subject = attrs.get("subject", getattr(self.instance, "subject", None))
+        stage_school_id = stage.programme.curriculum.school_id if stage else None
+        subject_school_id = subject.curriculum.school_id if subject else None
+        if stage_school_id != subject_school_id:
+            raise serializers.ValidationError("The stage and subject must belong to the same institution.")
+        if not _is_platform_admin(self) and stage_school_id != getattr(_request_user_school(self), "id", None):
+            raise serializers.ValidationError("The stage and subject must belong to your institution.")
+        return attrs
 
 
 class ClassroomSerializer(serializers.ModelSerializer):
@@ -192,6 +250,13 @@ class ClassroomSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"term": "Term must belong to the selected academic year."})
         if attrs.get("capacity", getattr(self.instance, "capacity", 30)) <= 0:
             raise serializers.ValidationError({"capacity": "Capacity must be greater than zero."})
+        cambridge_stage = attrs.get("cambridge_stage", getattr(self.instance, "cambridge_stage", None))
+        montessori_level = attrs.get("montessori_level", getattr(self.instance, "montessori_level", None))
+        if cambridge_stage is not None and school is not None:
+            if cambridge_stage.programme.curriculum.school_id != school.id:
+                raise serializers.ValidationError({"cambridge_stage": "The Cambridge stage must belong to the selected institution."})
+        if montessori_level is not None and school is not None and montessori_level.school_id != school.id:
+            raise serializers.ValidationError({"montessori_level": "The Montessori level must belong to the selected institution."})
         if primary_teacher is not None:
             if school is None or primary_teacher.school_id != school.id:
                 raise serializers.ValidationError({

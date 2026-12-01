@@ -50,6 +50,10 @@ class PortfolioViewSet(PortfolioAccessMixin, viewsets.ModelViewSet):
         if role not in {UserRole.ADMIN, UserRole.TEACHER}:
             raise PermissionDenied("Only staff can create portfolios for learners.")
         student = serializer.validated_data["student"]
+        if not is_platform_admin(self.request.user):
+            school = get_user_school(self.request.user)
+            if school is None or student.school_id != school.id:
+                raise PermissionDenied("You can only create portfolios for learners in your institution.")
         if role == UserRole.TEACHER:
             teacher = getattr(self.request.user, "teacher_profile", None)
             if teacher is None or not student.enrollments.filter(
@@ -57,6 +61,22 @@ class PortfolioViewSet(PortfolioAccessMixin, viewsets.ModelViewSet):
                 classroom__teacher_assignments__is_active=True,
             ).exists():
                 raise PermissionDenied("You can only create a portfolio for a learner in an assigned classroom.")
+        serializer.save()
+
+    def perform_update(self, serializer):
+        role = get_user_role(self.request.user)
+        student = serializer.validated_data.get("student", serializer.instance.student)
+        if not is_platform_admin(self.request.user):
+            school = get_user_school(self.request.user)
+            if school is None or student.school_id != school.id:
+                raise PermissionDenied("You can only manage portfolios for learners in your institution.")
+        if role == UserRole.TEACHER:
+            teacher = getattr(self.request.user, "teacher_profile", None)
+            if teacher is None or not student.enrollments.filter(
+                classroom__teacher_assignments__teacher_id=teacher.id,
+                classroom__teacher_assignments__is_active=True,
+            ).exists():
+                raise PermissionDenied("You can only manage portfolios for a learner in an assigned classroom.")
         serializer.save()
 
     @action(detail=False, methods=["get"])

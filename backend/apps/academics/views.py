@@ -33,6 +33,16 @@ def is_platform_admin(user):
     return bool(user.is_superuser or (user.is_staff and not school_admin_profile))
 
 
+def filter_catalog_school(queryset, request, relation):
+    """Limit academic catalog records to the current institution."""
+    if is_platform_admin(request.user):
+        return queryset
+    school = user_school(request.user)
+    if school is None:
+        return queryset.none()
+    return queryset.filter(**{relation: school})
+
+
 def is_admin(user):
     school_admin_profile = getattr(user, "school_admin_profile", None)
     return bool(
@@ -118,7 +128,7 @@ class CurriculumViewSet(viewsets.ModelViewSet):
     permission_classes = [AcademicsAccessPermission]
 
     def get_queryset(self):
-        queryset = Curriculum.objects.annotate(subject_count=Count("subjects", distinct=True)).all()
+        queryset = filter_catalog_school(Curriculum.objects.annotate(subject_count=Count("subjects", distinct=True)).all(), self.request, "school")
         if not is_admin(self.request.user) and getattr(self.request.user, "student_profile", None) is not None:
             stages = student_classrooms(self.request.user).values("cambridge_stage_id")
             queryset = queryset.filter(subjects__stage_subjects__cambridge_stage_id__in=stages).distinct()
@@ -130,7 +140,7 @@ class SubjectViewSet(viewsets.ModelViewSet):
     permission_classes = [AcademicsAccessPermission]
 
     def get_queryset(self):
-        queryset = Subject.objects.select_related("curriculum").all()
+        queryset = filter_catalog_school(Subject.objects.select_related("curriculum", "curriculum__school").all(), self.request, "curriculum__school")
         if not is_admin(self.request.user) and getattr(self.request.user, "student_profile", None) is not None:
             stages = student_classrooms(self.request.user).values("cambridge_stage_id")
             queryset = queryset.filter(stage_subjects__cambridge_stage_id__in=stages).distinct()
@@ -150,7 +160,7 @@ class CambridgeStageViewSet(viewsets.ModelViewSet):
     permission_classes = [AcademicsAccessPermission]
 
     def get_queryset(self):
-        queryset = CambridgeStage.objects.all()
+        queryset = filter_catalog_school(CambridgeStage.objects.select_related("programme__curriculum__school").all(), self.request, "programme__curriculum__school")
         if not is_admin(self.request.user) and getattr(self.request.user, "student_profile", None) is not None:
             queryset = queryset.filter(classrooms__enrollments__student=self.request.user.student_profile).distinct()
         if self.request.query_params.get("active") in {"1", "true", "True"}:
@@ -163,7 +173,7 @@ class MontessoriLevelViewSet(viewsets.ModelViewSet):
     permission_classes = [AcademicsAccessPermission]
 
     def get_queryset(self):
-        queryset = MontessoriLevel.objects.all()
+        queryset = filter_catalog_school(MontessoriLevel.objects.all(), self.request, "school")
         if not is_admin(self.request.user) and getattr(self.request.user, "student_profile", None) is not None:
             queryset = queryset.filter(classrooms__enrollments__student=self.request.user.student_profile).distinct()
         if self.request.query_params.get("active") in {"1", "true", "True"}:
@@ -176,7 +186,7 @@ class StageSubjectViewSet(viewsets.ModelViewSet):
     permission_classes = [AcademicsAccessPermission]
 
     def get_queryset(self):
-        queryset = StageSubject.objects.select_related("cambridge_stage", "subject").all()
+        queryset = filter_catalog_school(StageSubject.objects.select_related("cambridge_stage__programme__curriculum__school", "subject").all(), self.request, "cambridge_stage__programme__curriculum__school")
         if not is_admin(self.request.user) and getattr(self.request.user, "student_profile", None) is not None:
             queryset = queryset.filter(cambridge_stage__classrooms__enrollments__student=self.request.user.student_profile).distinct()
         stage = self.request.query_params.get("stage")

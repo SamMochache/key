@@ -2,6 +2,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from core.models import BaseModel
+from apps.schools.models import School
 
 
 class MontessoriLevel(BaseModel):
@@ -9,16 +10,22 @@ class MontessoriLevel(BaseModel):
     Represents a Montessori developmental level.
     """
 
+    school = models.ForeignKey(
+        School,
+        on_delete=models.CASCADE,
+        related_name="montessori_levels",
+        null=True,
+        blank=True,
+    )
+
     name = models.CharField(
         _("Level Name"),
         max_length=100,
-        unique=True,
     )
 
     code = models.CharField(
         _("Level Code"),
         max_length=20,
-        unique=True,
     )
 
     minimum_age = models.DecimalField(
@@ -57,8 +64,16 @@ class MontessoriLevel(BaseModel):
 
         constraints = [
             models.UniqueConstraint(
-                fields=["display_order"],
-                name="unique_montessori_display_order",
+                fields=["school", "display_order"],
+                name="unique_montessori_display_order_per_school",
+            ),
+            models.UniqueConstraint(
+                fields=["school", "code"],
+                name="unique_montessori_code_per_school",
+            ),
+            models.UniqueConstraint(
+                fields=["school", "name"],
+                name="unique_montessori_name_per_school",
             )
         ]
 

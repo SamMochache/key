@@ -124,7 +124,7 @@ class BackendTenantSmokeTests(TestCase):
             is_current=True,
             is_active=True,
         )
-        curriculum = Curriculum.objects.create(name="Cambridge")
+        curriculum = Curriculum.objects.create(school=self.school_a, name="Cambridge")
         programme = Programme.objects.create(curriculum=curriculum, name="Primary")
         self.stage = CambridgeStage.objects.create(
             programme=programme,
