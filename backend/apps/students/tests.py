@@ -1,4 +1,8 @@
 from datetime import date
+from io import BytesIO
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 
 from django.urls import reverse
 from rest_framework import status
@@ -93,6 +97,26 @@ class StudentApiTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("admission_number", response.data)
+
+
+    def test_only_admin_can_upload_student_photo(self):
+        buffer = BytesIO()
+        Image.new("RGB", (32, 32), color="blue").save(buffer, format="PNG")
+        photo = SimpleUploadedFile("student.png", buffer.getvalue(), content_type="image/png")
+        url = reverse("student-photo", kwargs={"pk": self.student.pk})
+
+        self.client.force_authenticate(self.student_user)
+        denied = self.client.post(url, {"photo": photo}, format="multipart")
+        self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
+
+        buffer = BytesIO()
+        Image.new("RGB", (32, 32), color="blue").save(buffer, format="PNG")
+        photo = SimpleUploadedFile("student.png", buffer.getvalue(), content_type="image/png")
+        self.client.force_authenticate(self.admin)
+        uploaded = self.client.post(url, {"photo": photo}, format="multipart")
+        self.assertEqual(uploaded.status_code, status.HTTP_200_OK)
+        self.student.refresh_from_db()
+        self.assertTrue(self.student.photo.name.startswith("students/photos/"))
 
     def test_student_cannot_create_student(self):
         self.client.force_authenticate(self.student_user)
