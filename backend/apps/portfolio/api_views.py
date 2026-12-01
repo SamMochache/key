@@ -4,7 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
-from apps.assessments.permissions import UserRole, get_user_role, get_user_school
+from apps.assessments.permissions import UserRole, get_user_role, get_user_school, is_platform_admin
 
 from .models import Artifact, Portfolio, PortfolioItem
 from .serializers import ArtifactSerializer, PortfolioItemSerializer, PortfolioSerializer
@@ -14,17 +14,23 @@ class PortfolioAccessMixin:
     permission_classes = [permissions.IsAuthenticated]
 
     def scoped_portfolios(self):
-        role = get_user_role(self.request.user)
-        if role == UserRole.ADMIN:
+        user = self.request.user
+        role = get_user_role(user)
+
+        # ADMIN includes both institution administrators and platform admins.
+        # Only platform admins are allowed to bypass institution scoping.
+        if is_platform_admin(user):
             return Portfolio.objects.all()
-        school = get_user_school(self.request.user)
+
+        school = get_user_school(user)
         if school is None:
             raise PermissionDenied("Your account is not associated with an institution.")
+
         qs = Portfolio.objects.filter(student__school=school)
         if role == UserRole.STUDENT:
-            qs = qs.filter(student__user=self.request.user)
+            qs = qs.filter(student__user=user)
         elif role == UserRole.TEACHER:
-            teacher = getattr(self.request.user, "teacher_profile", None)
+            teacher = getattr(user, "teacher_profile", None)
             if teacher is None:
                 raise PermissionDenied("Teacher profile not found.")
             qs = qs.filter(
