@@ -15,6 +15,7 @@ import { Login } from './pages/Login';
 import { Students } from './pages/Students';
 import { StudentProfile } from './pages/StudentProfile';
 import { Teachers } from './pages/Teachers';
+import { Departments } from './pages/Departments';
 import { Classes } from './pages/Classes';
 import { ClassProfile } from './pages/ClassProfile';
 import { Attendance } from './pages/Attendance';
@@ -69,7 +70,7 @@ export function App() {
         <Route path="/platform/settings" element={<PlatformSettings />} />
       </Route>
 
-      <Route element={<ProtectedRoute roles={[...PEOPLE]} />}><Route path="/students" element={<Students />} /><Route path="/students/:id" element={<StudentProfile />} /><Route path="/teachers" element={<Teachers />} /><Route path="/classes" element={<Classes />} /><Route path="/classes/:id" element={<ClassProfile />} /></Route>
+      <Route element={<ProtectedRoute roles={[...PEOPLE]} />}><Route path="/students" element={<Students />} /><Route path="/students/:id" element={<StudentProfile />} /><Route path="/teachers" element={<Teachers />} /><Route path="/departments" element={<Departments />} /><Route path="/classes" element={<Classes />} /><Route path="/classes/:id" element={<ClassProfile />} /></Route>
       <Route element={<ProtectedRoute roles={[...STAFF]} />}><Route path="/attendance" element={<Attendance />} /><Route path="/lessons" element={<Lessons />} /><Route path="/ai-reports" element={<AIReports />} /><Route path="/parents" element={<Parents />} /><Route path="/analytics" element={<Analytics />} /><Route path="/reports" element={<Reports />} /></Route>
       <Route element={<ProtectedRoute roles={[...ASSESSMENT_USERS]} />}><Route path="/assessments" element={<Assessments />} /></Route>
       <Route element={<ProtectedRoute roles={[...ADMIN]} />}><Route path="/timetables" element={<Timetables />} /></Route>
