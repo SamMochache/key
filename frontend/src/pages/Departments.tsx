@@ -5,11 +5,13 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { listDepartments, createDepartment, updateDepartment, type ApiDepartment } from '../lib/api';
+import { useApp } from '../context/AppContext';
 
 type DepartmentForm = { name: string; code: string; description: string };
 const emptyForm: DepartmentForm = { name: '', code: '', description: '' };
 
 export function Departments() {
+  const { school } = useApp();
   const [departments, setDepartments] = useState<ApiDepartment[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -46,7 +48,8 @@ export function Departments() {
     setSaving(true);
     setError('');
     try {
-      const payload = { name: form.name.trim(), code: form.code.trim().toUpperCase(), description: form.description.trim() };
+      const payload = { school: school?.id, name: form.name.trim(), code: form.code.trim().toUpperCase(), description: form.description.trim() };
+      if (!payload.school) throw new Error('Your institution could not be identified. Refresh the page and try again.');
       if (!payload.name || !payload.code) throw new Error('Department name and code are required.');
       if (editing) await updateDepartment(editing.id, payload);
       else await createDepartment(payload);
