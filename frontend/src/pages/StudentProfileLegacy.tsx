@@ -233,6 +233,7 @@ export function StudentProfile() {
 
   return (
     <div>
+      {photoCropOpen && <ImageCropDialog title="Student profile photo" description="Choose a clear, recent student photo. Drag and zoom to crop it." onClose={() => setPhotoCropOpen(false)} onComplete={async (file) => { const updated = await uploadStudentPhoto(student.id, file); setStudent(updated); }} />}
       <Link to="/students" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-400 hover:text-brand-600 mb-4"><ArrowLeftIcon className="h-4 w-4" /> All students</Link>
       <Card className="p-6 mb-6">
         <div className="flex flex-col sm:flex-row gap-5">
