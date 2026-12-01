@@ -25,7 +25,7 @@ class StudentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Student
         fields = (
-            "id", "user", "full_name", "email", "initials", "school", "school_name",
+            "id", "user", "full_name", "email", "initials", "school", "school_name", "photo",
             "admission_number", "admission_date", "date_of_birth", "age", "gender",
             "nationality", "birth_certificate_number", "is_active", "created_at", "updated_at",
             "first_name", "last_name", "account_email", "phone_number", "password",
