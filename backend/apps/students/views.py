@@ -149,8 +149,10 @@ class StudentViewSet(viewsets.ModelViewSet):
         except Exception as exc:
             return Response({"photo": str(exc) or "The uploaded file is not a valid image."}, status=status.HTTP_400_BAD_REQUEST)
 
-        if student.photo:
-            student.photo.delete(save=False)
+        previous_photo_name = student.photo.name if student.photo else None
         student.photo = upload
         student.save(update_fields=["photo", "updated_at"])
+        if previous_photo_name:
+            from django.core.files.storage import default_storage
+            default_storage.delete(previous_photo_name)
         return Response(self.get_serializer(student).data)
