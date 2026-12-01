@@ -15,7 +15,7 @@ class ClassroomManagementApiTests(APITestCase):
     def setUp(self):
         self.school = School.objects.create(name="School A", short_name="A", city="Nairobi")
         self.admin = User.objects.create_superuser(email="admin@example.com", password="StrongPassword123!")
-        curriculum = Curriculum.objects.create(name="Cambridge Primary", version="1.0")
+        curriculum = Curriculum.objects.create(school=self.school, name="Cambridge Primary", version="1.0")
         programme = Programme.objects.create(curriculum=curriculum, name="Cambridge Primary")
         self.stage = CambridgeStage.objects.create(programme=programme, name="Stage 3", stage_number=3, display_order=3)
         self.year = AcademicYear.objects.create(school=self.school, name="2026", start_date=date(2026, 1, 1), end_date=date(2026, 12, 31), is_current=True)
