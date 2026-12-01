@@ -8,6 +8,9 @@ import {
 import { Card, CardHeader } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Avatar } from '../components/ui/Avatar';
+import { ImageCropDialog } from '../components/ui/ImageCropDialog';
+import { useApp } from '../context/AppContext';
+import { uploadStudentPhoto, removeStudentPhoto } from '../lib/api';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import { cn } from '../lib/utils';
@@ -26,6 +29,8 @@ const selectClass = 'w-full rounded-2xl border border-slate-200 dark:border-slat
 
 export function StudentProfile() {
   const { id } = useParams();
+  const { role } = useApp();
+  const [photoCropOpen, setPhotoCropOpen] = useState(false);
   const [student, setStudent] = useState<ApiStudent | null>(null);
   const [enrollments, setEnrollments] = useState<ApiEnrollment[]>([]);
   const [tab, setTab] = useState('Overview');
@@ -231,10 +236,10 @@ export function StudentProfile() {
       <Link to="/students" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-400 hover:text-brand-600 mb-4"><ArrowLeftIcon className="h-4 w-4" /> All students</Link>
       <Card className="p-6 mb-6">
         <div className="flex flex-col sm:flex-row gap-5">
-          <Avatar name={student.full_name} size={88} className="ring-4 ring-brand-100 dark:ring-slate-800" />
+          <Avatar name={student.full_name} src={student.photo || undefined} size={88} className="ring-4 ring-brand-100 dark:ring-slate-800" />
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap"><h1 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">{student.full_name}</h1><Badge tone={status === 'Enrolled' ? 'emerald' : 'warm'}>{status}</Badge></div>
-            <p className="text-slate-400 mt-0.5">{student.admission_number} · {student.school_name}</p>
+            <p className="text-slate-400 mt-0.5">{student.admission_number} · {student.school_name}</p>{role === "admin" && <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="secondary" onClick={() => setPhotoCropOpen(true)}><ImageIcon className="h-4 w-4" /> {student.photo ? "Change photo" : "Add photo"}</Button>{student.photo && <Button size="sm" variant="ghost" onClick={async () => { const updated = await removeStudentPhoto(student.id); setStudent(updated); }}><XIcon className="h-4 w-4" /> Remove photo</Button>}</div>}
             <div className="flex flex-wrap gap-x-6 gap-y-2 mt-4 text-sm"><Meta icon={<CakeIcon className="h-4 w-4" />} label={`${student.date_of_birth} · Age ${student.age}`} /><Meta icon={<GlobeIcon className="h-4 w-4" />} label={student.nationality} /></div>
             {currentEnrollment && <div className="mt-3 inline-flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800/60"><GraduationCapIcon className="h-4 w-4 text-brand-500" /><span className="font-semibold text-slate-700 dark:text-slate-200">{currentEnrollment.classroom_name}</span><span className="text-slate-400">· {currentEnrollment.academic_year_name} · Term {currentEnrollment.term_number}</span></div>}
           </div>
