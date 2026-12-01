@@ -56,7 +56,7 @@ export function Settings() {
     {error && <Card className="mb-5 p-4 border-rose-200 dark:border-rose-900"><p className="text-sm text-rose-600 dark:text-rose-400">{error}</p></Card>}
     {message && <Card className="mb-5 p-4 border-emerald-200 dark:border-emerald-900"><p className="text-sm text-emerald-600 dark:text-emerald-400">{message}</p></Card>}
     <div className="space-y-5">
-      {role === "admin" && school && <InstitutionBranding school={school} refreshSession={refreshSession} onMessage={setMessage} onError={setError} onCrop={() => setCropLogo(true)} />}
+      {role === "admin" && school && <InstitutionBranding school={school} refreshSession={refreshSession} onMessage={setMessage} onCrop={() => setCropLogo(true)} />}
       {cropLogo && school && <ImageCropDialog title="Institution logo" description="Drag and zoom to frame your logo. It will be saved as a square image." onClose={() => setCropLogo(false)} onComplete={async (file) => { await updateSchoolLogo(school.id, file); await refreshSession(); setMessage("Institution logo updated successfully."); setError(""); }} />}
 
       <Card className="p-6"><div className="flex items-center gap-3 mb-5"><GlobeIcon className="h-5 w-5 text-brand-600" /><div><h2 className="font-display font-bold">Preferences</h2><p className="text-sm text-slate-400">These settings belong to your account.</p></div></div><form onSubmit={savePreferences} className="grid sm:grid-cols-2 gap-5"><Select label="Language" value={language} onChange={setLanguage} options={[['en', 'English']]} /><Select label="Timezone" value={timezone} onChange={setTimezone} options={[["Africa/Nairobi", "Africa/Nairobi"], ["UTC", "UTC"]]} /><div className="sm:col-span-2 flex justify-end"><Button type="submit" disabled={saving}>{saving ? <Loader2Icon className="h-4 w-4 animate-spin" /> : <SaveIcon className="h-4 w-4" />}{saving ? 'Saving…' : 'Save preferences'}</Button></div></form></Card>
@@ -66,7 +66,7 @@ export function Settings() {
   </div>;
 }
 
-function InstitutionBranding({ school, refreshSession, onMessage, onError, onCrop }: { school: import('../lib/api').School; refreshSession: () => Promise<void>; onMessage: (message: string) => void; onError: (message: string) => void; onCrop: () => void }) {
+function InstitutionBranding({ school, onCrop }: { school: import('../lib/api').School; onCrop: () => void }) {
   return <Card className="p-6"><div className="mb-5 flex items-center gap-3"><Building2Icon className="h-5 w-5 text-brand-600" /><div><h2 className="font-display font-bold">Institution branding</h2><p className="text-sm text-slate-400">Upload the logo that identifies your institution across KEY.</p></div></div><div className="flex flex-col gap-5 sm:flex-row sm:items-center"><div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">{school.logo ? <img src={school.logo} alt={school.name + ' logo'} className="h-full w-full object-contain p-2" /> : <ImageIcon className="h-8 w-8 text-slate-300" />}</div><div className="flex-1"><p className="font-semibold text-slate-800 dark:text-slate-100">{school.name}</p><p className="mt-1 text-sm text-slate-500">Square crop recommended. JPG, PNG or WebP, up to 3 MB.</p><Button className="mt-3" onClick={onCrop}><ImageIcon className="h-4 w-4" /> {school.logo ? 'Change institution logo' : 'Upload institution logo'}</Button></div></div></Card>;
 }
 
