@@ -27,6 +27,8 @@ class Student(BaseModel):
         related_name="students",
     )
 
+    photo = models.ImageField(_("Profile Photo"), upload_to="students/photos/", blank=True, null=True)
+
     admission_number = models.CharField(
         _("Admission Number"),
         max_length=50,
