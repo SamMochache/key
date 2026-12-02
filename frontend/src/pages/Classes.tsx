@@ -111,7 +111,7 @@ export function Classes() {
             <div className={cn('h-2', accent[color])} />
             <div className="p-5">
               <div className="flex items-center justify-between gap-3"><h3 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">{classroom.name}</h3><Badge tone="slate">{classroom.stage_name}</Badge></div>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">{classroom.academic_year_name} · Term {classroom.term_number}</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">{classroom.academic_year_name} · {t('classes.term')} {classroom.term_number}</p>
               {classroom.primary_teacher_name && <p className="mt-2 text-xs font-semibold text-slate-600 dark:text-slate-300">{t('classes.classTeacher')} · {classroom.primary_teacher_name}</p>}
               <div className="grid grid-cols-3 gap-2 mt-5 text-center"><Stat value={String(classroom.student_count)} label={t('classes.students')} /><Stat value={String(classroom.subject_count)} label={t('classes.subjects')} /><Stat value={`${classroom.capacity}`} label={t('classes.capacity')} /></div>
               <div className="mt-5 flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-slate-800/60 px-3.5 py-2.5"><div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400"><UsersIcon className="h-4 w-4" />{classroom.code}</div><div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400"><BookOpenIcon className="h-4 w-4" />{t('classes.subjectCount', { count: classroom.subject_count })}</div></div>
