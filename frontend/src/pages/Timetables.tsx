@@ -160,38 +160,38 @@ export function Timetables() {\n  const { t } = useApp();
   };
 
   return <div>
-    <PageHeader title="Timetables" description="Build, version, publish, and manage the weekly teaching schedule for each academic period." actions={<div className="flex flex-wrap gap-2">
-      <Button variant="secondary" onClick={() => setPeriodOpen(true)}><Settings2Icon className="h-4 w-4" /> Periods</Button>
-      <Button onClick={newTimetable} disabled={saving || !selectedYear || !selectedTerm || !selectedSchool}><PlusIcon className="h-4 w-4" /> New timetable</Button>
+    <PageHeader title={t('timetables.title')} description={t('timetables.description')} actions={<div className="flex flex-wrap gap-2">
+      <Button variant="secondary" onClick={() => setPeriodOpen(true)}><Settings2Icon className="h-4 w-4" />{t('timetables.periods')}</Button>
+      <Button onClick={newTimetable} disabled={saving || !selectedYear || !selectedTerm || !selectedSchool}><PlusIcon className="h-4 w-4" />{t('timetables.new')}</Button>
     </div>} />
 
     {error && <Card className="mb-5 p-4"><p className="text-sm text-rose-600 dark:text-rose-400">{error}</p></Card>}
 
     <Card className="p-5 mb-6">
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Select label="Academic Year" value={selectedYear} onChange={setSelectedYear}>{years.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>
-        <Select label="Term" value={selectedTerm} onChange={setSelectedTerm}>{terms.map((item) => <option key={item.id} value={item.id}>Term {item.term_number}</option>)}</Select>
-        <Select label="Classroom" value={selectedClassroom} onChange={setSelectedClassroom}><option value="">All classrooms</option>{classrooms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>
-        <Select label="Timetable" value={selectedTimetable} onChange={setSelectedTimetable}><option value="">Select timetable</option>{timetables.map((item) => <option key={item.id} value={item.id}>{item.name} · v{item.version} · {item.status}</option>)}</Select>
+        <Select label={t('timetables.academicYear')} value={selectedYear} onChange={setSelectedYear}>{years.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>
+        <Select label={t('timetables.term')} value={selectedTerm} onChange={setSelectedTerm}>{terms.map((item) => <option key={item.id} value={item.id}>{t('timetables.term')} {item.term_number}</option>)}</Select>
+        <Select label={t('timetables.classroom')} value={selectedClassroom} onChange={setSelectedClassroom}><option value="">{t('timetables.allClassrooms')}</option>{classrooms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>
+        <Select label={t('timetables.timetable')} value={selectedTimetable} onChange={setSelectedTimetable}><option value="">{t('timetables.select')}</option>{timetables.map((item) => <option key={item.id} value={item.id}>{item.name} · v{item.version} · {item.status}</option>)}</Select>
       </div>
     </Card>
 
     {currentTimetable && <Card className="mb-6 overflow-hidden">
       <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
-        <div><div className="flex items-center gap-2"><CalendarClockIcon className="h-5 w-5 text-brand-600" /><h2 className="font-display font-extrabold text-lg text-slate-800 dark:text-slate-100">{currentTimetable.name} · v{currentTimetable.version}</h2><Badge tone={currentTimetable.status === 'PUBLISHED' ? 'emerald' : currentTimetable.status === 'ARCHIVED' ? 'slate' : 'warm'}>{currentTimetable.status}</Badge></div><p className="text-sm text-slate-400 mt-1">Effective {currentTimetable.effective_from} {currentTimetable.effective_to ? `to ${currentTimetable.effective_to}` : 'onwards'} · {currentTimetable.entry_count} scheduled entries</p></div>
+        <div><div className="flex items-center gap-2"><CalendarClockIcon className="h-5 w-5 text-brand-600" /><h2 className="font-display font-extrabold text-lg text-slate-800 dark:text-slate-100">{currentTimetable.name} · v{currentTimetable.version}</h2><Badge tone={currentTimetable.status === 'PUBLISHED' ? 'emerald' : currentTimetable.status === 'ARCHIVED' ? 'slate' : 'warm'}>{t((`timetables.status.${currentTimetable.status.toLowerCase()}`) as TranslationKey)}</Badge></div><p className="text-sm text-slate-400 mt-1">Effective {currentTimetable.effective_from} {currentTimetable.effective_to ? `to ${currentTimetable.effective_to}` : t('timetables.onwards')} · {currentTimetable.entry_count} scheduled entries</p></div>
         <div className="flex flex-wrap gap-2">
-          {currentTimetable.status !== 'PUBLISHED' && currentTimetable.status !== 'ARCHIVED' && <><Button variant="secondary" onClick={() => { setEntryForm((current) => ({ ...current, classroom: selectedClassroom })); setEntryOpen(true); }}><PlusIcon className="h-4 w-4" /> Add lesson</Button><Button onClick={publish} disabled={saving}><CheckCircle2Icon className="h-4 w-4" /> Publish</Button></>}
-          {currentTimetable.status === 'PUBLISHED' && <Button variant="secondary" onClick={newVersion} disabled={saving}><CopyIcon className="h-4 w-4" /> New version</Button>}
-          {currentTimetable.status !== 'ARCHIVED' && <Button variant="secondary" onClick={archive} disabled={saving}>Archive</Button>}
+          {currentTimetable.status !== 'PUBLISHED' && currentTimetable.status !== 'ARCHIVED' && <><Button variant="secondary" onClick={() => { setEntryForm((current) => ({ ...current, classroom: selectedClassroom })); setEntryOpen(true); }}><PlusIcon className="h-4 w-4" />{t('timetables.addLesson')}</Button><Button onClick={publish} disabled={saving}><CheckCircle2Icon className="h-4 w-4" />{t('timetables.publish')}</Button></>}
+          {currentTimetable.status === 'PUBLISHED' && <Button variant="secondary" onClick={newVersion} disabled={saving}><CopyIcon className="h-4 w-4" />{t('timetables.newVersion')}</Button>}
+          {currentTimetable.status !== 'ARCHIVED' && <Button variant="secondary" onClick={archive} disabled={saving}>{t('timetables.archive')}</Button>}
         </div>
       </div>
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[920px] border-collapse">
-          <thead><tr className="bg-slate-50 dark:bg-slate-900/70"><th className="w-40 px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-slate-400 border-r border-slate-100 dark:border-slate-800">Period</th>{DAYS.map((day) => <th key={day.key} className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-slate-400 border-r border-slate-100 dark:border-slate-800">{day.label}</th>)}</tr></thead>
+          <thead><tr className="bg-slate-50 dark:bg-slate-900/70"><th className="w-40 px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-slate-400 border-r border-slate-100 dark:border-slate-800">{t('timetables.period')}</th>{DAYS.map((day) => <th key={day.key} className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-slate-400 border-r border-slate-100 dark:border-slate-800">{t(day.label)}</th>)}</tr></thead>
           <tbody>{periods.map((period) => <tr key={period.id} className="border-t border-slate-100 dark:border-slate-800">
-            <td className="px-4 py-3 align-top border-r border-slate-100 dark:border-slate-800"><p className="font-semibold text-sm text-slate-700 dark:text-slate-200">{period.name}{period.is_break ? ' · Break' : ''}</p><p className="text-xs text-slate-400">{period.start_time.slice(0, 5)}–{period.end_time.slice(0, 5)}</p></td>
-            {DAYS.map((day) => <td key={day.key} className="p-2 align-top border-r border-slate-100 dark:border-slate-800 h-24">{gridEntries.filter((entry) => entry.period === period.id && entry.weekday === day.key).map((entry) => <div key={entry.id} className="group rounded-2xl bg-brand-50 dark:bg-brand-950/30 border border-brand-100 dark:border-brand-900/50 p-3 mb-1.5"><div className="flex justify-between gap-2"><p className="text-sm font-bold text-slate-800 dark:text-slate-100">{entry.subject_name}</p>{currentTimetable.status !== 'PUBLISHED' && <button onClick={() => removeEntry(entry.id)} className="opacity-0 group-hover:opacity-100 text-rose-500" title="Remove"><Trash2Icon className="h-3.5 w-3.5" /></button>}</div><p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{entry.classroom_name}</p><p className="text-xs text-slate-400 mt-0.5">{entry.teacher_name}{entry.room ? ` · ${entry.room}` : ''}</p></div>)}</td>)}
+            <td className="px-4 py-3 align-top border-r border-slate-100 dark:border-slate-800"><p className="font-semibold text-sm text-slate-700 dark:text-slate-200">{period.name}{period.is_break ? ` · ${t('timetables.break')}` : ''}</p><p className="text-xs text-slate-400">{period.start_time.slice(0, 5)}–{period.end_time.slice(0, 5)}</p></td>
+            {DAYS.map((day) => <td key={day.key} className="p-2 align-top border-r border-slate-100 dark:border-slate-800 h-24">{gridEntries.filter((entry) => entry.period === period.id && entry.weekday === day.key).map((entry) => <div key={entry.id} className="group rounded-2xl bg-brand-50 dark:bg-brand-950/30 border border-brand-100 dark:border-brand-900/50 p-3 mb-1.5"><div className="flex justify-between gap-2"><p className="text-sm font-bold text-slate-800 dark:text-slate-100">{entry.subject_name}</p>{currentTimetable.status !== 'PUBLISHED' && <button onClick={() => removeEntry(entry.id)} className="opacity-0 group-hover:opacity-100 text-rose-500" title={t('timetables.remove')}><Trash2Icon className="h-3.5 w-3.5" /></button>}</div><p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{entry.classroom_name}</p><p className="text-xs text-slate-400 mt-0.5">{entry.teacher_name}{entry.room ? ` · ${entry.room}` : ''}</p></div>)}</td>)}
           </tr>)}</tbody>
         </table>
       </div>
