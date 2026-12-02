@@ -45,7 +45,7 @@ export function StudentDashboard({ name }: { name: string }) {
     }
     void load();
     return () => { mounted = false; };
-  }, [user?.id]);
+  }, [user?.id, t]);
 
   const activeEnrollment = enrollments[0];
   const submittedIds = useMemo(() => new Set(submissions.map(s => s.assessment)), [submissions]);
