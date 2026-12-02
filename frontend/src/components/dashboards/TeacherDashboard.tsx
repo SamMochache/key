@@ -42,7 +42,7 @@ export function TeacherDashboard({ name }: { name: string }) {
       setAssessments(assessmentRows);
       setAnalytics(analyticsData);
       setEvents(calendarEvents.filter(item => new Date(item.end_at).getTime() >= Date.now()).slice(0, 5));
-    }).catch(err => setError(err instanceof Error ? err.message : t('dashboard.loading')));
+    }).catch(err => setError(err instanceof Error ? err.message : t('dashboard.errorLoading')));
   }, []);
 
   const todayCode = weekday[new Date().getDay() - 1];
