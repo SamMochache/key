@@ -8,7 +8,8 @@ import { useApp } from '../context/AppContext';
 
 const metric = (value: number | null, suffix = '') => value === null ? '—' : `${value}${suffix}`;
 
-export function Analytics() {\n  const { t } = useApp();
+export function Analytics() {
+  const { t } = useApp();
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
