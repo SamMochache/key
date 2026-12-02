@@ -28,7 +28,8 @@ const typeIcons: Record<EvidenceType, React.ElementType> = {
   OTHER: FileTextIcon,
 };
 
-export function Evidence() {\n  const { t } = useApp();
+export function Evidence() {
+  const { t } = useApp();
   const [role, setRole] = useState('');
   const [submissions, setSubmissions] = useState<ApiSubmission[]>([]);
   const [evidence, setEvidence] = useState<ApiEvidence[]>([]);
