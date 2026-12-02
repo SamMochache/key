@@ -39,7 +39,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
     setNotifLoading(true); setNotifError('');
     listNotifications().then(data => { setNotifications(data.results); setUnreadCount(data.unread_count); }).catch(err => setNotifError(err instanceof Error ? err.message : t('topbar.loadNotificationsError'))).finally(() => setNotifLoading(false));
   };
-  useEffect(() => { loadNotifications(); const timer = window.setInterval(loadNotifications, 30000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => { loadNotifications(); const timer = window.setInterval(loadNotifications, 30000); return () => window.clearInterval(timer); }, [t]);
 
   const markRead = async (id: string) => { try { await markNotificationRead(id); setNotifications(items => items.map(item => item.id === id ? { ...item, is_read: true } : item)); setUnreadCount(count => Math.max(0, count - 1)); } catch (err) { setNotifError(err instanceof Error ? err.message : t('topbar.updateNotificationError')); } };
   const markAllRead = async () => { try { await markAllNotificationsRead(); setNotifications(items => items.map(item => ({ ...item, is_read: true }))); setUnreadCount(0); } catch (err) { setNotifError(err instanceof Error ? err.message : t('topbar.updateNotificationError')); } };
