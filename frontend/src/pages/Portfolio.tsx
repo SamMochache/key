@@ -5,6 +5,8 @@ import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { getCurrentUser, listEnrollments, listStudents, listSubmissions, type ApiStudent, type ApiSubmission } from '../lib/api';
+import { useApp } from '../context/AppContext';
+import type { TranslationKey } from '../lib/i18n';
 import {
   createPortfolio, createPortfolioArtifact, createPortfolioItem, getMyPortfolio, listPortfolioItems, listPortfolios,
   updatePortfolio, type ApiPortfolio, type ApiPortfolioItem, type PortfolioItemType,
