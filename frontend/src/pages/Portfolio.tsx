@@ -21,7 +21,8 @@ const icons: Record<string, React.ElementType> = {
   ASSESSMENT: FileTextIcon, OTHER: FileTextIcon,
 };
 
-export function Portfolio() {\n  const { t, language } = useApp();
+export function Portfolio() {
+  const { t, language } = useApp();
   const [role, setRole] = useState('');
   const [portfolios, setPortfolios] = useState<ApiPortfolio[]>([]);
   const [students, setStudents] = useState<ApiStudent[]>([]);
