@@ -14,7 +14,7 @@ function formatDate(value: string | null, language: 'en' | 'ko') {
 }
 function formatStatus(value: string, language: 'en' | 'ko') {
   if (language === 'ko') return ({ GRADED: '채점 완료', SUBMITTED: '제출됨', DRAFT: '임시 저장', PUBLISHED: '게시됨', LATE: '기한 초과 제출' } as Record<string, string>)[value] || value;
-  return value.replace(/_/g, ' ').toLowerCase().replace(/\\b\\w/g, c => c.toUpperCase());
+  return value.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 }
 
 export function StudentDashboard({ name }: { name: string }) {
