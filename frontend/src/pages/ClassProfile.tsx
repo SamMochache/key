@@ -9,8 +9,9 @@ import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import { cn } from '../lib/utils';
 import { createEnrollment, getClassroom, listAcademicYears, listEnrollments, listStudents, listTerms, type ApiAcademicYear, type ApiClassroom, type ApiEnrollment, type ApiStageSubject, type ApiStudent, type ApiTerm, listStageSubjects } from '../lib/api';
+import { useApp } from '../context/AppContext';
 
-export function ClassProfile() {
+export function ClassProfile() {\n  const { t } = useApp();
   const { id } = useParams();
   const [classroom, setClassroom] = useState<ApiClassroom | null>(null);
   const [enrollments, setEnrollments] = useState<ApiEnrollment[]>([]);
@@ -39,7 +40,7 @@ export function ClassProfile() {
       setEnrollments(enrollmentData);
       setSubjects(subjectData);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load class.');
+      setError(err instanceof Error ? err.message : t('classProfile.loadError'));
     } finally {
       setLoading(false);
     }
@@ -56,7 +57,7 @@ export function ClassProfile() {
       .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : 'Unable to load class.'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [id]);
+  }, [id, t]);
 
   const openEnrollmentForm = async () => {
     if (!classroom) return;
@@ -78,7 +79,7 @@ export function ClassProfile() {
         setForm((current) => ({ ...current, term: termData.find((term) => term.id === classroom.term)?.id || termData.find((term) => term.is_current)?.id || '' }));
       }
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unable to load enrollment options.');
+      setFormError(err instanceof Error ? err.message : t('classProfile.loadOptionsError'));
     }
   };
 
@@ -87,7 +88,7 @@ export function ClassProfile() {
     try {
       setTerms(await listTerms({ academicYear }));
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unable to load terms.');
+      setFormError(err instanceof Error ? err.message : t('classProfile.loadTermsError'));
     }
   };
 
@@ -95,9 +96,9 @@ export function ClassProfile() {
     event.preventDefault();
     if (!id || !classroom) return;
     setFormError('');
-    if (!form.student || !form.academic_year || !form.term) { setFormError('Select a student, academic year, and term.'); return; }
-    if (classroom.capacity && classroom.student_count >= classroom.capacity) { setFormError('This classroom has reached its capacity.'); return; }
-    if (enrollments.some((enrollment) => enrollment.student === form.student)) { setFormError('This student is already enrolled in this classroom.'); return; }
+    if (!form.student || !form.academic_year || !form.term) { setFormError(t('classProfile.selectRequired')); return; }
+    if (classroom.capacity && classroom.student_count >= classroom.capacity) { setFormError(t('classProfile.capacityError')); return; }
+    if (enrollments.some((enrollment) => enrollment.student === form.student)) { setFormError(t('classProfile.alreadyEnrolled')); return; }
     setSaving(true);
     try {
       await createEnrollment({ student: form.student, classroom: id, academic_year: form.academic_year, term: form.term, enrollment_date: new Date().toISOString().slice(0, 10) });
@@ -105,14 +106,14 @@ export function ClassProfile() {
       setForm({ student: '', academic_year: classroom.academic_year, term: classroom.term });
       await loadClass();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unable to enroll student.');
+      setFormError(err instanceof Error ? err.message : t('classProfile.enrollError'));
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) return <Card className="p-8 text-center text-sm text-slate-500">Loading class…</Card>;
-  if (!classroom) return <Card><EmptyState icon="School" title="Class not found" description={error || 'This class is not available to your account.'} action={<Link to="/classes"><Button>Back to classes</Button></Link>} /></Card>;
+  if (loading) return <Card className="p-8 text-center text-sm text-slate-500"{t('classProfile.loading')}</Card>;
+  if (!classroom) return <Card><EmptyState icon="School" title={t('classProfile.notFound')} description={error || t('classProfile.unavailable')} action={<Link to="/classes"><Button>{t('classProfile.back')}</Button></Link>} /></Card>;
 
   const occupancy = classroom.capacity ? Math.round((classroom.student_count / classroom.capacity) * 100) : 0;
   const enrolledIds = new Set(enrollments.map((enrollment) => enrollment.student));
@@ -120,54 +121,54 @@ export function ClassProfile() {
 
   return (
     <div>
-      <Link to="/classes" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-400 hover:text-brand-600 mb-4"><ArrowLeftIcon className="h-4 w-4" /> All classes</Link>
+      <Link to="/classes" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-400 hover:text-brand-600 mb-4"><ArrowLeftIcon className="h-4 w-4" />{t('classProfile.allClasses')}</Link>
       <PageHeader title={classroom.name} description={`${classroom.stage_name} · ${classroom.academic_year_name} · Term ${classroom.term_number}`} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatBox label="Students" value={classroom.student_count} icon={<UsersIcon className="h-4 w-4" />} />
-        <StatBox label="Capacity" value={classroom.capacity} icon={<GraduationCapIcon className="h-4 w-4" />} />
-        <StatBox label="Subjects" value={subjects.length} icon={<BookOpenIcon className="h-4 w-4" />} />
-        <StatBox label="Occupancy" value={`${occupancy}%`} />
+        <StatBox label={t('classProfile.students')} value={classroom.student_count} icon={<UsersIcon className="h-4 w-4" />} />
+        <StatBox label={t('classProfile.capacity')} value={classroom.capacity} icon={<GraduationCapIcon className="h-4 w-4" />} />
+        <StatBox label={t('classProfile.subjects')} value={subjects.length} icon={<BookOpenIcon className="h-4 w-4" />} />
+        <StatBox label={t('classProfile.occupancy')} value={`${occupancy}%`} />
       </div>
 
       {showEnrollForm && (
         <Card className="mb-6">
-          <CardHeader title="Enroll Student" subtitle={`Add a student to ${classroom.name}`} action={<Button variant="ghost" type="button" onClick={() => setShowEnrollForm(false)} aria-label="Close enrollment form"><XIcon className="h-4 w-4" /></Button>} />
+          <CardHeader title={t('classProfile.enrollStudent')} subtitle={t('classProfile.addStudent', { className: classroom.name })} action={<Button variant="ghost" type="button" onClick={() => setShowEnrollForm(false)} aria-label={t('classProfile.closeForm')}><XIcon className="h-4 w-4" /></Button>} />
           <form onSubmit={submitEnrollment} className="px-5 pb-5 pt-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Field label="Student">
+              <Field label={t('classProfile.student')}>
                 <select value={form.student} onChange={(event) => setForm({ ...form, student: event.target.value })} className={selectClass} disabled={saving}>
-                  <option value="">Select student</option>
+                  <option value="">{t('classProfile.selectStudent')}</option>
                   {availableStudents.map((student) => <option key={student.id} value={student.id}>{student.full_name} · {student.admission_number}</option>)}
                 </select>
               </Field>
-              <Field label="Academic year">
+              <Field label={t('classProfile.academicYear')}>
                 <select value={form.academic_year} onChange={(event) => changeAcademicYear(event.target.value)} className={selectClass} disabled={saving}>
-                  <option value="">Select year</option>
-                  {academicYears.map((year) => <option key={year.id} value={year.id}>{year.name}{year.is_current ? ' · Current' : ''}</option>)}
+                  <option value="">{t('classProfile.selectYear')}</option>
+                  {academicYears.map((year) => <option key={year.id} value={year.id}>{year.name}{year.is_current ? ` · ${t('classProfile.current')}` : ''}</option>)}
                 </select>
               </Field>
-              <Field label="Term">
+              <Field label={t('classProfile.term')}>
                 <select value={form.term} onChange={(event) => setForm({ ...form, term: event.target.value })} className={selectClass} disabled={saving || !form.academic_year}>
-                  <option value="">Select term</option>
+                  <option value="">{t('classProfile.selectTerm')}</option>
                   {terms.map((term) => <option key={term.id} value={term.id}>Term {term.term_number}{term.is_current ? ' · Current' : ''}</option>)}
                 </select>
               </Field>
             </div>
             {formError && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{formError}</p>}
-            <div className="flex justify-end gap-3 mt-5"><Button type="button" variant="secondary" onClick={() => setShowEnrollForm(false)} disabled={saving}>Cancel</Button><Button type="submit" variant="emerald" disabled={saving || availableStudents.length === 0}>{saving ? 'Enrolling…' : 'Enroll student'}</Button></div>
+            <div className="flex justify-end gap-3 mt-5"><Button type="button" variant="secondary" onClick={() => setShowEnrollForm(false)} disabled={saving}>{t('classProfile.cancel')}</Button><Button type="submit" variant="emerald" disabled={saving || availableStudents.length === 0}>{saving ? t('classProfile.enrolling') : t('classProfile.enroll')}</Button></div>
           </form>
         </Card>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2">
-          <CardHeader title="Enrolled Students" subtitle={`${enrollments.length} active students in this class`} action={!showEnrollForm ? <Button type="button" variant="emerald" onClick={openEnrollmentForm} disabled={!!classroom.capacity && classroom.student_count >= classroom.capacity}><PlusIcon className="h-4 w-4" /> Enroll student</Button> : undefined} />
+          <CardHeader title={t('classProfile.enrolledStudents')} subtitle={t('classProfile.activeStudents', { count: enrollments.length })} action={!showEnrollForm ? <Button type="button" variant="emerald" onClick={openEnrollmentForm} disabled={!!classroom.capacity && classroom.student_count >= classroom.capacity}><PlusIcon className="h-4 w-4" />{t('classProfile.enroll')}</Button> : undefined} />
           <div className="px-5 pb-5 mt-3">
-            {enrollments.length === 0 ? <EmptyState icon="Users" title="No enrolled students" description="Students will appear here once they are enrolled in this classroom." /> : <div className="divide-y divide-slate-100 dark:divide-slate-800">{enrollments.map((enrollment) => <Link key={enrollment.id} to={`/students/${enrollment.student}`} className="flex items-center gap-3 py-3 first:pt-1 hover:bg-slate-50 dark:hover:bg-slate-800/40 rounded-xl px-2 transition-colors"><Avatar name={enrollment.student_name} size={40} /><div className="min-w-0 flex-1"><p className="font-semibold text-sm text-slate-800 dark:text-slate-100 truncate">{enrollment.student_name}</p><p className="text-xs text-slate-400">{enrollment.admission_number} · Enrolled {enrollment.enrollment_date}</p></div><Badge tone="emerald">Enrolled</Badge></Link>)}</div>}
+            {enrollments.length === 0 ? <EmptyState icon="Users" title={t('classProfile.noStudents')} description={t('classProfile.studentsAppear')} /> : <div className="divide-y divide-slate-100 dark:divide-slate-800">{enrollments.map((enrollment) => <Link key={enrollment.id} to={`/students/${enrollment.student}`} className="flex items-center gap-3 py-3 first:pt-1 hover:bg-slate-50 dark:hover:bg-slate-800/40 rounded-xl px-2 transition-colors"><Avatar name={enrollment.student_name} size={40} /><div className="min-w-0 flex-1"><p className="font-semibold text-sm text-slate-800 dark:text-slate-100 truncate">{enrollment.student_name}</p><p className="text-xs text-slate-400">{enrollment.admission_number} · Enrolled {enrollment.enrollment_date}</p></div><Badge tone="emerald">{t('classProfile.enrolled')}</Badge></Link>)}</div>}
           </div>
         </Card>
-        <Card><CardHeader title="Subjects" subtitle="Active stage subjects" /><div className="px-5 pb-5 mt-3 space-y-2">{subjects.length === 0 ? <EmptyState icon="BookOpen" title="No subjects assigned" /> : subjects.map((subject) => <div key={subject.id} className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-3"><div className="min-w-0"><p className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{subject.subject_name}</p><p className="text-xs text-slate-400">{subject.weekly_lessons} lessons/week</p></div><Badge tone={subject.is_core ? 'emerald' : 'slate'}>{subject.is_core ? 'Core' : 'Elective'}</Badge></div>)}</div></Card>
+        <Card><CardHeader title={t('classProfile.subjects')} subtitle={t('classProfile.activeStageSubjects')} /><div className="px-5 pb-5 mt-3 space-y-2">{subjects.length === 0 ? <EmptyState icon="BookOpen" title={t('classProfile.noSubjects')} /> : subjects.map((subject) => <div key={subject.id} className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-3"><div className="min-w-0"><p className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{subject.subject_name}</p><p className="text-xs text-slate-400">{subject.weekly_lessons} {t('classProfile.lessonsPerWeek')}</p></div><Badge tone={subject.is_core ? 'emerald' : 'slate'}>{subject.is_core ? t('classProfile.core') : t('classProfile.elective')}</Badge></div>)}</div></Card>
       </div>
     </div>
   );
