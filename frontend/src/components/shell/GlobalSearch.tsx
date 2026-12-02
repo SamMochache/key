@@ -106,7 +106,7 @@ export function GlobalSearch() {
         type: t('search.teacher'),
         label: teacher.full_name,
         sub: `${teacher.employee_number || t('search.teacher')} · ${teacher.department_name || t('search.teachingStaff')}`,
-        to: `/teachers/${t.id}`,
+        to: `/teachers/${teacher.id}`,
         icon: <UsersIcon className="h-4 w-4" />,
       })),
       ...classrooms.map((c) => ({
@@ -228,7 +228,7 @@ export function GlobalSearch() {
               </div>
 
               <div className="flex items-center gap-2 px-5 py-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400">
-                <CornerDownLeftIcon className="h-3.5 w-3.5" /> to open · Esc to close
+                <CornerDownLeftIcon className="h-3.5 w-3.5" /> {t('search.openHint')} · {t('search.closeHint')}
               </div>
             </motion.div>
           </motion.div>
