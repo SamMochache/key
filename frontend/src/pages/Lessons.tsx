@@ -100,25 +100,25 @@ export function Lessons() {
           try {
             await syncLessonDay(lessonDate);
           } catch (syncError) {
-            dayErrors.push(syncError instanceof Error ? syncError.message : 'Timetable synchronisation failed.');
+            dayErrors.push(syncError instanceof Error ? syncError.message : t('lessons.syncError'));
           }
         }
         try {
           return await listLessons({ lessonDate });
         } catch (listError) {
-          dayErrors.push(listError instanceof Error ? listError.message : `Unable to load lessons for ${lessonDate}.`);
+          dayErrors.push(listError instanceof Error ? listError.message : t('lessons.loadDateError', { date: lessonDate }));
           return [];
         }
       }));
       setLessons(results.flat());
       if (dayErrors.length) setError(dayErrors[0]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load lessons.');
+      setError(err instanceof Error ? err.message : t('lessons.loadError'));
       setLessons([]);
     } finally {
       setLoading(false);
     }
-  }, [role, weekDates]);
+  }, [role, weekDates, t]);
 
   useEffect(() => {
     loadLessons();
@@ -145,7 +145,7 @@ export function Lessons() {
       const updated = await startLesson(lesson.id);
       setLessons((current) => current.map((item) => item.id === updated.id ? updated : item));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to start lesson.');
+      setError(err instanceof Error ? err.message : t('lessons.startError'));
     } finally {
       setActionId(null);
     }
@@ -158,7 +158,7 @@ export function Lessons() {
       const updated = await completeLesson(lesson.id);
       setLessons((current) => current.map((item) => item.id === updated.id ? updated : item));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to complete lesson.');
+      setError(err instanceof Error ? err.message : t('lessons.completeError'));
     } finally {
       setActionId(null);
     }
