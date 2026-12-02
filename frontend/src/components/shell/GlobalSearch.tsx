@@ -23,7 +23,8 @@ interface Result {
   avatar?: string;
 }
 
-export function GlobalSearch() {\n  const { t } = useApp();
+export function GlobalSearch() {
+  const { t } = useApp();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [students, setStudents] = useState<ApiStudent[]>([]);
