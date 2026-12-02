@@ -12,7 +12,7 @@ function formatDate(value: string | null, language: 'en' | 'ko') {
   if (!value) return language === 'ko' ? '마감일 없음' : 'No due date';
   return new Intl.DateTimeFormat(language === 'ko' ? 'ko-KR' : 'en', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${value}T00:00:00`));
 }
-function formatStatus(value: string) { return value.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase()); }
+function formatStatus(value: string, language: 'en' | 'ko') {\n  if (language === 'ko') return ({ GRADED: '채점 완료', SUBMITTED: '제출됨', DRAFT: '임시 저장', PUBLISHED: '게시됨', LATE: '기한 초과 제출' } as Record<string, string>)[value] || value;\n  return value.replace(/_/g, ' ').toLowerCase().replace(/\\b\\w/g, c => c.toUpperCase());\n}
 
 export function StudentDashboard({ name }: { name: string }) {
   const { user, t, language } = useApp();
