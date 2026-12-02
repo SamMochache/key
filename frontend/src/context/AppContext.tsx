@@ -6,6 +6,7 @@ import React, {
   useContext
 } from 'react';
 import type { Role } from '../lib/types';
+import { translate, type Language, type TranslationKey } from '../lib/i18n';
 import {
   clearTokens,
   getAccessToken,
@@ -28,6 +29,9 @@ interface AppState {
   logout: () => void;
   dark: boolean;
   toggleDark: () => void;
+  language: Language;
+  setLanguage: (language: Language) => void;
+  t: (key: TranslationKey) => string;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -42,6 +46,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [schoolStatus, setSchoolStatus] = useState<SchoolStatus>('idle');
   const [authStatus, setAuthStatus] = useState<AuthStatus>('loading');
   const [dark, setDark] = useState(false);
+  const [language, setLanguageState] = useState<Language>(() => {
+    try {
+      return localStorage.getItem('key-language') === 'ko' ? 'ko' : 'en';
+    } catch {
+      return 'en';
+    }
+  });
+
+  const setLanguage = useCallback((nextLanguage: Language) => {
+    setLanguageState(nextLanguage);
+    try {
+      localStorage.setItem('key-language', nextLanguage);
+    } catch {
+      // Language switching still works for this session if storage is unavailable.
+    }
+  }, []);
+
+  const t = useCallback((key: TranslationKey) => translate(language, key), [language]);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -115,7 +141,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toggleDark = useCallback(() => setDark((d) => !d), []);
 
   return (
-    <AppContext.Provider value={{ role, user, school, schoolStatus, authStatus, refreshSession, logout, dark, toggleDark }}>
+    <AppContext.Provider value={{ role, user, school, schoolStatus, authStatus, refreshSession, logout, dark, toggleDark, language, setLanguage, t }}>
       {children}
     </AppContext.Provider>
   );
