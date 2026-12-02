@@ -11,7 +11,7 @@ function Icon({ name, className }: { name: string; className?: string }) {
 }
 
 export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { role, school } = useApp();
+  const { role, school, t } = useApp();
   const isPlatformAdmin = role === 'platform_admin';
   const schoolName = school?.name || (isPlatformAdmin ? 'KEY Platform Administration' : 'Your Institution');
   const schoolShortName = school?.short_name || (isPlatformAdmin ? 'PLATFORM ADMIN' : 'INSTITUTION');
@@ -45,7 +45,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
             if (!items.length) return null;
             return (
               <div key={group.title}>
-                <p className="px-3 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-600">{group.title}</p>
+                <p className="px-3 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-600">{t((`nav.group.${group.title}`) as import('../../lib/i18n').TranslationKey)}</p>
                 <div className="space-y-0.5">
                   {items.map((item) => (
                     <NavLink
@@ -70,9 +70,9 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
 
         <div className="p-3">
           <div className="rounded-2xl bg-brand-50 dark:bg-slate-800 p-4">
-            <p className="text-sm font-bold text-brand-800 dark:text-brand-200">{isPlatformAdmin ? 'Platform control' : 'Growth over grades'}</p>
+            <p className="text-sm font-bold text-brand-800 dark:text-brand-200">{isPlatformAdmin ? t('shell.platformControl') : t('shell.growthOverGrades')}</p>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {isPlatformAdmin ? 'Institution-level administration and oversight.' : 'Every child’s journey, observed with care.'}
+              {isPlatformAdmin ? t('shell.platformDescription') : t('shell.schoolDescription')}
             </p>
           </div>
         </div>
