@@ -3,7 +3,8 @@ import { useApp } from '../context/AppContext';
 import { FileClock, RefreshCw } from 'lucide-react';
 import { listPlatformAuditLogs, type PlatformAuditLog } from '../lib/platformApi';
 
-export function PlatformAuditLogs() {\n  const { t, language } = useApp();
+export function PlatformAuditLogs() {
+  const { t, language } = useApp();
   const [logs, setLogs] = useState<PlatformAuditLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
