@@ -113,7 +113,7 @@ export function ClassProfile() {
     }
   };
 
-  if (loading) return <Card className="p-8 text-center text-sm text-slate-500"{t('classProfile.loading')}</Card>;
+  if (loading) return <Card className="p-8 text-center text-sm text-slate-500">{t('classProfile.loading')}</Card>;
   if (!classroom) return <Card><EmptyState icon="School" title={t('classProfile.notFound')} description={error || t('classProfile.unavailable')} action={<Link to="/classes"><Button>{t('classProfile.back')}</Button></Link>} /></Card>;
 
   const occupancy = classroom.capacity ? Math.round((classroom.student_count / classroom.capacity) * 100) : 0;
@@ -152,7 +152,7 @@ export function ClassProfile() {
               <Field label={t('classProfile.term')}>
                 <select value={form.term} onChange={(event) => setForm({ ...form, term: event.target.value })} className={selectClass} disabled={saving || !form.academic_year}>
                   <option value="">{t('classProfile.selectTerm')}</option>
-                  {terms.map((term) => <option key={term.id} value={term.id}>Term {term.term_number}{term.is_current ? ' · Current' : ''}</option>)}
+                  {terms.map((term) => <option key={term.id} value={term.id}>{t('classProfile.term')} {term.term_number}{term.is_current ? ` · ${t('classProfile.current')}` : ''}</option>)}
                 </select>
               </Field>
             </div>
