@@ -4,7 +4,8 @@ import { ArrowLeft, Save, Shield, UserPlus } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { getInstitutionOverview, createSchoolAdministrator, updateInstitution, type InstitutionOverview } from '../lib/platformApi';
 
-export function PlatformInstitutionDetail() {\n  const { t } = useApp();
+export function PlatformInstitutionDetail() {
+  const { t } = useApp();
   const { id = '' } = useParams();
   const [data, setData] = useState<InstitutionOverview | null>(null);
   const [error, setError] = useState('');
