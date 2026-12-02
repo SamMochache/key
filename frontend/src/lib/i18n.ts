@@ -1121,6 +1121,8 @@ export const translations = {
     'studentReports.preparing': "Preparing…",
     'studentReports.download': "Download PDF",
     'studentReports.published': "Published",
+    'academics.stageSingular': 'Stage',
+    'academics.ages': 'ages',
   },
   ko: {
     'language.label': '언어',
@@ -2242,6 +2244,8 @@ export const translations = {
     'studentReports.preparing': "준비 중…",
     'studentReports.download': "PDF 다운로드",
     'studentReports.published': "게시됨",
+    'academics.stageSingular': '단계',
+    'academics.ages': '연령',
   },
 } as const;
 
