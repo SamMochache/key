@@ -3,7 +3,8 @@ import { useApp } from '../context/AppContext';
 import { Save, Settings2 } from 'lucide-react';
 import { getPlatformSettings, updatePlatformSettings } from '../lib/platformApi';
 
-export function PlatformSettings() {\n  const { t } = useApp();
+export function PlatformSettings() {
+  const { t } = useApp();
   const [settings, setSettings] = useState({ platform_name: '', default_country: '', default_timezone: '' });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
