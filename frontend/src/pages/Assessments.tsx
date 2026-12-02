@@ -141,7 +141,7 @@ export function Assessments() {
         const refreshed = await listAssessments();
         setAssessments(refreshed);
         setSelectedAssessment(refreshed.find((a) => a.id === created.id) || created);
-        setMessage(t('assessments.createDraft'));
+        setMessage(t('assessments.createSuccess'));
       } catch (rubricError) {
         setMessage(t('assessments.rubricError', { error: rubricError instanceof Error ? rubricError.message : 'Unknown rubric error' }));
       }
@@ -155,7 +155,7 @@ export function Assessments() {
     try {
       await updateAssessment(assessment.id, { status: 'PUBLISHED' });
       setAssessments(await listAssessments());
-      setMessage(t('assessments.publish'));
+      setMessage(t('assessments.publishSuccess'));
     } catch (err) { setError(err instanceof Error ? err.message : t('assessments.publishError')); }
     finally { setSaving(false); }
   }
