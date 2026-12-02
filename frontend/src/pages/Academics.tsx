@@ -119,7 +119,8 @@ export function Academics() {
   );
 }
 
-function Overview({ loading, subjects, currentYear, currentTerm }: { loading: boolean; subjects: ApiSubject[]; currentYear?: ApiAcademicYear; currentTerm?: ApiTerm }) {\n  const { t } = useApp();
+function Overview({ loading, subjects, currentYear, currentTerm }: { loading: boolean; subjects: ApiSubject[]; currentYear?: ApiAcademicYear; currentTerm?: ApiTerm }) {
+  const { t } = useApp();
   const curriculumSummary = useMemo(
     () => Array.from(new Map(subjects.map((subject) => [subject.curriculum_name || subject.curriculum || 'Curriculum', subject.curriculum_name || subject.curriculum || 'Curriculum'])).values()),
     [subjects]
@@ -160,7 +161,8 @@ function Overview({ loading, subjects, currentYear, currentTerm }: { loading: bo
   );
 }
 
-function AdminTabs({ active, onChange }: { active: Resource | 'overview'; onChange: (tab: Resource | 'overview') => void }) {\n  const { t } = useApp();
+function AdminTabs({ active, onChange }: { active: Resource | 'overview'; onChange: (tab: Resource | 'overview') => void }) {
+  const { t } = useApp();
   const tabs: Array<[Resource | 'overview', string, any]> = [
     ['overview', t('academics.overview'), Icons.LayoutDashboard], ['year', t('academics.years'), Icons.CalendarDays], ['term', t('academics.terms'), Icons.CalendarRange], ['curriculum', t('academics.curricula'), Icons.LibraryBig], ['subject', t('academics.subjects'), Icons.BookOpen], ['stage', t('academics.cambridgeStages'), Icons.Layers3], ['level', t('academics.montessoriLevels'), Icons.Shapes], ['stageSubject', t('academics.stageSubjects'), Icons.ListChecks]
   ];
@@ -171,7 +173,8 @@ function AdminPanel({ resource, data, loading, onAdd, onEdit, onToggle, onSetCur
   const config: Record<Resource, { title: string; add: string; items: any[] }> = {
     year: { title: 'Academic Years', add: 'Add Academic Year', items: data?.years ?? [] }, term: { title: 'Terms', add: 'Add Term', items: data?.terms ?? [] }, curriculum: { title: 'Curricula', add: 'Add Curriculum', items: data?.curricula ?? [] }, programme: { title: 'Programmes', add: 'Add Programme', items: data?.programmes ?? [] }, subject: { title: 'Subjects', add: 'Add Subject', items: data?.subjects ?? [] }, stage: { title: 'Cambridge Stages', add: 'Add Stage', items: data?.stages ?? [] }, level: { title: 'Montessori Levels', add: 'Add Level', items: data?.levels ?? [] }, stageSubject: { title: 'Stage Subjects', add: 'Assign Subject', items: data?.stageSubjects ?? [] }
   };
-  const current = config[resource];\n  const { t } = useApp();
+  const current = config[resource];
+  const { t } = useApp();
   return <Card><CardHeader title={current.title} action={<button onClick={onAdd} className="rounded-xl bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700">+ {current.add}</button>} /><div className="overflow-x-auto">{loading ? <div className="p-6 text-sm text-slate-500">{t('academics.loading')}</div> : !current.items.length ? <div className="p-8 text-center text-sm text-slate-500">{t('academics.nothingConfigured')}</div> : <table className="w-full text-left text-sm"><thead><tr className="border-b border-slate-100 dark:border-slate-800 text-xs uppercase tracking-wide text-slate-400"><th className="px-5 py-3">Name</th><th className="px-5 py-3">Details</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Actions</th></tr></thead><tbody>{current.items.map((item) => <tr key={item.id} className="border-b border-slate-50 dark:border-slate-800/60"><td className="px-5 py-4 font-semibold text-slate-800 dark:text-slate-100">{displayName(resource, item)}</td><td className="px-5 py-4 text-slate-500 dark:text-slate-400">{displayDetails(resource, item)}</td><td className="px-5 py-4"><Badge tone={item.is_active === false ? 'warm' : 'emerald'}>{item.is_active === false ? 'Inactive' : item.is_current ? 'Current' : 'Active'}</Badge></td><td className="px-5 py-4"><div className="flex justify-end gap-2"><button onClick={() => onEdit(item)} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-500/10">Edit</button><button onClick={() => onToggle(resource, item)} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">{item.is_active ? 'Deactivate' : 'Activate'}</button>{(resource === 'year' || resource === 'term') && !item.is_current && item.is_active !== false && <button onClick={() => onSetCurrent(resource, item.id)} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10">Set current</button>}</div></td></tr>)}</tbody></table>}</div></Card>;
 }
 
