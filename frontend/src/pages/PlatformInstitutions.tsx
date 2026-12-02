@@ -5,7 +5,8 @@ import { Link } from 'react-router-dom';
 import { createInstitution, type PlatformSchool } from '../lib/platformApi';
 import { listSchools, type School } from '../lib/api';
 
-export function PlatformInstitutions() {\n  const { t } = useApp();
+export function PlatformInstitutions() {
+  const { t } = useApp();
   const [schools, setSchools] = useState<School[]>([]);
   const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
