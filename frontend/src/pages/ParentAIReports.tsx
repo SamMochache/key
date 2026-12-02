@@ -57,13 +57,13 @@ export function ParentAIReports() {
         if (failedRequests.length > 0) {
           setError(
             uniqueReports.length > 0
-              ? 'Some learner AI reports could not be loaded. The reports that are available are shown below.'
-              : 'Unable to load published AI narrative reports right now. Please try again shortly.',
+              ? t('parentReports.error.partial')
+              : t('parentReports.error.load'),
           );
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Unable to load learner reports.');
+          setError(err instanceof Error ? err.message : t('parentReports.error.learners'));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -82,7 +82,7 @@ export function ParentAIReports() {
     try {
       await downloadPublishedAINarrativePdf(id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to download the AI narrative report.');
+      setError(err instanceof Error ? err.message : t('parentReports.error.downloadAI'));
     } finally {
       setDownloading('');
     }
@@ -94,7 +94,7 @@ export function ParentAIReports() {
     try {
       await downloadStudentReport({ student: studentId });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to download the student progress report.');
+      setError(err instanceof Error ? err.message : t('parentReports.error.downloadProgress'));
     } finally {
       setDownloading('');
     }
