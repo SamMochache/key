@@ -14,7 +14,8 @@ const DAYS: Array<{ key: WeekDay; label: TranslationKey }> = [
   { key: 'MONDAY', label: 'timetables.day.monday' }, { key: 'TUESDAY', label: 'timetables.day.tuesday' }, { key: 'WEDNESDAY', label: 'timetables.day.wednesday' }, { key: 'THURSDAY', label: 'timetables.day.thursday' }, { key: 'FRIDAY', label: 'timetables.day.friday' },
 ];
 
-export function Timetables() {\n  const { t } = useApp();
+export function Timetables() {
+  const { t } = useApp();
   const [years, setYears] = useState<ApiAcademicYear[]>([]);
   const [terms, setTerms] = useState<ApiTerm[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
@@ -172,13 +173,13 @@ export function Timetables() {\n  const { t } = useApp();
         <Select label={t('timetables.academicYear')} value={selectedYear} onChange={setSelectedYear}>{years.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>
         <Select label={t('timetables.term')} value={selectedTerm} onChange={setSelectedTerm}>{terms.map((item) => <option key={item.id} value={item.id}>{t('timetables.term')} {item.term_number}</option>)}</Select>
         <Select label={t('timetables.classroom')} value={selectedClassroom} onChange={setSelectedClassroom}><option value="">{t('timetables.allClassrooms')}</option>{classrooms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>
-        <Select label={t('timetables.timetable')} value={selectedTimetable} onChange={setSelectedTimetable}><option value="">{t('timetables.select')}</option>{timetables.map((item) => <option key={item.id} value={item.id}>{item.name} · v{item.version} · {item.status}</option>)}</Select>
+        <Select label={t('timetables.timetable')} value={selectedTimetable} onChange={setSelectedTimetable}><option value="">{t('timetables.select')}</option>{timetables.map((item) => <option key={item.id} value={item.id}>{item.name} · v{item.version} · {t((`timetables.status.${item.status.toLowerCase()}`) as TranslationKey)}</option>)}</Select>
       </div>
     </Card>
 
     {currentTimetable && <Card className="mb-6 overflow-hidden">
       <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
-        <div><div className="flex items-center gap-2"><CalendarClockIcon className="h-5 w-5 text-brand-600" /><h2 className="font-display font-extrabold text-lg text-slate-800 dark:text-slate-100">{currentTimetable.name} · v{currentTimetable.version}</h2><Badge tone={currentTimetable.status === 'PUBLISHED' ? 'emerald' : currentTimetable.status === 'ARCHIVED' ? 'slate' : 'warm'}>{t((`timetables.status.${currentTimetable.status.toLowerCase()}`) as TranslationKey)}</Badge></div><p className="text-sm text-slate-400 mt-1">Effective {currentTimetable.effective_from} {currentTimetable.effective_to ? `to ${currentTimetable.effective_to}` : t('timetables.onwards')} · {currentTimetable.entry_count} scheduled entries</p></div>
+        <div><div className="flex items-center gap-2"><CalendarClockIcon className="h-5 w-5 text-brand-600" /><h2 className="font-display font-extrabold text-lg text-slate-800 dark:text-slate-100">{currentTimetable.name} · v{currentTimetable.version}</h2><Badge tone={currentTimetable.status === 'PUBLISHED' ? 'emerald' : currentTimetable.status === 'ARCHIVED' ? 'slate' : 'warm'}>{t((`timetables.status.${currentTimetable.status.toLowerCase()}`) as TranslationKey)}</Badge></div><p className="text-sm text-slate-400 mt-1">{t('timetables.effectiveSummary', { from: currentTimetable.effective_from, to: currentTimetable.effective_to || t('timetables.onwards'), count: currentTimetable.entry_count })}</p></div>
         <div className="flex flex-wrap gap-2">
           {currentTimetable.status !== 'PUBLISHED' && currentTimetable.status !== 'ARCHIVED' && <><Button variant="secondary" onClick={() => { setEntryForm((current) => ({ ...current, classroom: selectedClassroom })); setEntryOpen(true); }}><PlusIcon className="h-4 w-4" />{t('timetables.addLesson')}</Button><Button onClick={publish} disabled={saving}><CheckCircle2Icon className="h-4 w-4" />{t('timetables.publish')}</Button></>}
           {currentTimetable.status === 'PUBLISHED' && <Button variant="secondary" onClick={newVersion} disabled={saving}><CopyIcon className="h-4 w-4" />{t('timetables.newVersion')}</Button>}
