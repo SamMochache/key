@@ -15,7 +15,7 @@ const blank: Form = { school: '', first_name: '', last_name: '', account_email: 
 
 type LoadState = 'loading' | 'ready' | 'error';
 export function Teachers() {
-  const { role } = useApp();
+  const { role, t } = useApp();
   const isAdmin = role === 'admin';
   const [q, setQ] = useState('');
   const [teachers, setTeachers] = useState<ApiTeacher[]>([]);
@@ -40,7 +40,7 @@ export function Teachers() {
   const load = async () => {
     setLoadState('loading'); setError('');
     try { setTeachers(await listTeachers({ search: q })); setLoadState('ready'); }
-    catch (err) { setError(err instanceof Error ? err.message : 'Unable to load teachers.'); setLoadState('error'); }
+    catch (err) { setError(err instanceof Error ? err.message : t('teachers.unableLoad')); setLoadState('error'); }
   };
   useEffect(() => { const t = window.setTimeout(() => void load(), q ? 250 : 0); return () => window.clearTimeout(t); }, [q]);
   useEffect(() => { if (!isAdmin) return; Promise.all([listSchools(), listDepartments()]).then(([s, d]) => { setSchools(s); setDepartments(d); }).catch(() => undefined); }, [isAdmin]);
@@ -50,7 +50,7 @@ export function Teachers() {
         listTeacherSubjects(), listTeachers(), listSubjects({ active: true }), listClassrooms({ active: true }),
       ]);
       setAssignments(a); setAssignmentTeachers(teacherOptions); setSubjects(sub); setClassrooms(cls);
-    } catch (err) { setAssignmentError(err instanceof Error ? err.message : 'Unable to load teaching assignments.'); }
+    } catch (err) { setAssignmentError(err instanceof Error ? err.message : t('teachers.loadError')); }
   };
   useEffect(() => { if (isAdmin) void loadAssignments(); }, [isAdmin]);
 
@@ -62,13 +62,13 @@ export function Teachers() {
     try {
       const payload: Record<string, unknown> = { ...form };
       if (editing && !form.password) delete payload.password;
-      if (!editing) { if (!form.school) throw new Error('Select an institution.'); }
+      if (!editing) { if (!form.school) throw new Error(t('teachers.selectInstitutionError')); }
       await (editing ? updateTeacher(editing.id, payload) : createTeacher(payload));
       setOpen(false); await load();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to save teacher.'); }
+    } catch (err) { setError(err instanceof Error ? err.message : t('teachers.saveError')); }
     finally { setSaving(false); }
   };
-  const toggle = async (teacher: ApiTeacher) => { setError(''); try { await updateTeacher(teacher.id, { is_active: !teacher.is_active }); await load(); } catch (err) { setError(err instanceof Error ? err.message : 'Unable to update teacher.'); } };
+  const toggle = async (teacher: ApiTeacher) => { setError(''); try { await updateTeacher(teacher.id, { is_active: !teacher.is_active }); await load(); } catch (err) { setError(err instanceof Error ? err.message : t('teachers.updateError')); } };
   const openAssignmentCreate = () => {
     setEditingAssignment(null);
     setAssignmentForm({ teacher: assignmentTeachers.find((t) => t.is_active && t.status === 'ACTIVE')?.id || '', subject: subjects[0]?.id || '', classroom: classrooms[0]?.id || '', role: 'LEAD', start_date: new Date().toISOString().slice(0, 10), end_date: '' });
@@ -83,37 +83,37 @@ export function Teachers() {
     e.preventDefault(); setAssignmentSaving(true); setAssignmentError('');
     try {
       const classroom = classrooms.find((item) => item.id === assignmentForm.classroom);
-      if (!classroom) throw new Error('Select an active classroom.');
+      if (!classroom) throw new Error(t('teachers.selectClassroomError'));
       const payload = { ...assignmentForm, academic_year: classroom.academic_year, term: classroom.term, end_date: assignmentForm.end_date || null, is_active: true };
       if (editingAssignment) await updateTeacherSubject(editingAssignment.id, payload);
       else await createTeacherSubject(payload);
       setAssignmentOpen(false); await loadAssignments();
-    } catch (err) { setAssignmentError(err instanceof Error ? err.message : 'Unable to save teaching assignment.'); }
+    } catch (err) { setAssignmentError(err instanceof Error ? err.message : t('teachers.saveAssignmentError')); }
     finally { setAssignmentSaving(false); }
   };
   const toggleAssignment = async (item: ApiTeacherSubject) => {
     setAssignmentError('');
     try { await updateTeacherSubject(item.id, { is_active: !item.is_active }); await loadAssignments(); }
-    catch (err) { setAssignmentError(err instanceof Error ? err.message : 'Unable to update assignment.'); }
+    catch (err) { setAssignmentError(err instanceof Error ? err.message : t('teachers.updateAssignmentError')); }
   };
 
   return <div>
-    <PageHeader title="Teachers" description="The guides, mentors, and educators shaping each learning community." actions={isAdmin ? <Button onClick={openCreate}><UserPlusIcon className="h-4 w-4" /> Add teacher</Button> : undefined} />
+    <PageHeader title={t('teachers.title')} description={t('teachers.description')} actions={isAdmin ? <Button onClick={openCreate}><UserPlusIcon className="h-4 w-4" />{t('teachers.add')}</Button> : undefined} />
     {error && !open && <div className="mb-4 rounded-2xl bg-red-50 dark:bg-red-950/30 px-4 py-3 text-sm text-red-700 dark:text-red-300">{error}</div>}
     <Card className="overflow-hidden">
-      <div className="flex items-center gap-3 p-4 border-b border-slate-100 dark:border-slate-800"><div className="flex items-center gap-2 flex-1 rounded-2xl bg-slate-100 dark:bg-slate-800 px-3 py-2"><SearchIcon className="h-4 w-4 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, employee no…" className="flex-1 bg-transparent text-sm outline-none text-slate-700 dark:text-slate-200" /></div></div>
-      {loadState === 'error' ? <div className="p-8 text-center text-sm text-slate-500">Unable to load teachers</div> : loadState === 'loading' ? <div className="p-8 text-center text-sm text-slate-500">Loading teachers…</div> : teachers.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">No teachers found{q ? ` matching “${q}”` : ''}.</div> :
-        <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left text-xs font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800"><th className="px-5 py-3">Teacher</th><th className="px-5 py-3">Employee No.</th><th className="px-5 py-3 hidden md:table-cell">Department</th><th className="px-5 py-3 hidden lg:table-cell">Employment</th><th className="px-5 py-3">Status</th>{isAdmin && <th className="px-5 py-3 text-right">Actions</th>}</tr></thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{teachers.map((teacher) => <tr key={teacher.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"><td className="px-5 py-3"><div className="flex items-center gap-3"><Avatar name={teacher.full_name} size={40} /><div><p className="font-semibold text-slate-800 dark:text-slate-100">{teacher.full_name}</p><p className="text-xs text-slate-400">{teacher.email}</p></div></div></td><td className="px-5 py-3 text-slate-600 dark:text-slate-300">{teacher.employee_number}</td><td className="px-5 py-3 hidden md:table-cell text-slate-600 dark:text-slate-300">{teacher.department_name}</td><td className="px-5 py-3 hidden lg:table-cell text-slate-600 dark:text-slate-300">{teacher.employment_type.replaceAll('_', ' ')}</td><td className="px-5 py-3"><Badge tone={statusTone[teacher.status] ?? 'slate'}>{teacher.status.replaceAll('_', ' ')}</Badge></td>{isAdmin && <td className="px-5 py-3"><div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => openEdit(teacher)} aria-label="Edit teacher"><PencilIcon className="h-4 w-4" /></Button><Button variant="ghost" onClick={() => void toggle(teacher)} aria-label={teacher.is_active ? 'Deactivate teacher' : 'Activate teacher'}>{teacher.is_active ? <UserXIcon className="h-4 w-4" /> : <UserCheckIcon className="h-4 w-4" />}</Button></div></td>}</tr>)}</tbody></table></div>}
+      <div className="flex items-center gap-3 p-4 border-b border-slate-100 dark:border-slate-800"><div className="flex items-center gap-2 flex-1 rounded-2xl bg-slate-100 dark:bg-slate-800 px-3 py-2"><SearchIcon className="h-4 w-4 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('teachers.search')} className="flex-1 bg-transparent text-sm outline-none text-slate-700 dark:text-slate-200" /></div></div>
+      {loadState === 'error' ? <div className="p-8 text-center text-sm text-slate-500">{t('teachers.unableLoad')}</div> : loadState === 'loading' ? <div className="p-8 text-center text-sm text-slate-500">{t('teachers.loading')}</div> : teachers.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">{t('teachers.none')}{q ? ` matching “${q}”` : ''}.</div> :
+        <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left text-xs font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800"><th className="px-5 py-3">{t('teachers.teacher')}</th><th className="px-5 py-3">{t('teachers.employeeNo')}</th><th className="px-5 py-3 hidden md:table-cell">{t('teachers.department')}</th><th className="px-5 py-3 hidden lg:table-cell">{t('teachers.employment')}</th><th className="px-5 py-3">{t('teachers.status')}</th>{isAdmin && <th className="px-5 py-3 text-right">{t('teachers.actions')}</th>}</tr></thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{teachers.map((teacher) => <tr key={teacher.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"><td className="px-5 py-3"><div className="flex items-center gap-3"><Avatar name={teacher.full_name} size={40} /><div><p className="font-semibold text-slate-800 dark:text-slate-100">{teacher.full_name}</p><p className="text-xs text-slate-400">{teacher.email}</p></div></div></td><td className="px-5 py-3 text-slate-600 dark:text-slate-300">{teacher.employee_number}</td><td className="px-5 py-3 hidden md:table-cell text-slate-600 dark:text-slate-300">{teacher.department_name}</td><td className="px-5 py-3 hidden lg:table-cell text-slate-600 dark:text-slate-300">{teacher.employment_type.replaceAll('_', ' ')}</td><td className="px-5 py-3"><Badge tone={statusTone[teacher.status] ?? 'slate'}>{teacher.status.replaceAll('_', ' ')}</Badge></td>{isAdmin && <td className="px-5 py-3"><div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => openEdit(teacher)} aria-label={t('teachers.edit')}><PencilIcon className="h-4 w-4" /></Button><Button variant="ghost" onClick={() => void toggle(teacher)} aria-label={teacher.is_active ? t('teachers.deactivate') : t('teachers.activate')}>{teacher.is_active ? <UserXIcon className="h-4 w-4" /> : <UserCheckIcon className="h-4 w-4" />}</Button></div></td>}</tr>)}</tbody></table></div>}
     </Card>
 
     {isAdmin && <section className="mt-6 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">Teacher–subject assignments</h2><p className="text-sm text-slate-500">Assign a teacher to teach a subject in a classroom for its academic year and term.</p></div><Button onClick={openAssignmentCreate}><UserPlusIcon className="h-4 w-4" /> Create assignment</Button></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">{t('teachers.assignments')}</h2><p className="text-sm text-slate-500">{t('teachers.assignmentDescription')}</p></div><Button onClick={openAssignmentCreate}><UserPlusIcon className="h-4 w-4" />{t('teachers.createAssignment')}</Button></div>
       {assignmentError && !assignmentOpen && <div className="rounded-2xl bg-red-50 dark:bg-red-950/30 px-4 py-3 text-sm text-red-700 dark:text-red-300">{assignmentError}</div>}
       <Card className="overflow-x-auto">
-        {assignments.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">No teacher–subject assignments yet. Create one to make teachers and subjects available in the timetable.</div> :
-        <table className="w-full text-sm"><thead><tr className="text-left text-xs font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800"><th className="px-4 py-3">Teacher</th><th className="px-4 py-3">Subject</th><th className="px-4 py-3">Classroom</th><th className="px-4 py-3">Academic period</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{assignments.map((item) => <tr key={item.id}><td className="px-4 py-3 font-semibold">{item.teacher_name}</td><td className="px-4 py-3">{item.subject_name}</td><td className="px-4 py-3">{item.classroom_name}</td><td className="px-4 py-3">{item.academic_year_name} · Term {item.term_number}</td><td className="px-4 py-3">{item.role === 'LEAD' ? 'Lead teacher' : 'Assistant teacher'}</td><td className="px-4 py-3"><Badge tone={item.is_active ? 'emerald' : 'slate'}>{item.is_active ? 'Active' : 'Inactive'}</Badge></td><td className="px-4 py-3"><div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => openAssignmentEdit(item)} aria-label="Edit assignment"><PencilIcon className="h-4 w-4" /></Button><Button variant="ghost" onClick={() => void toggleAssignment(item)} aria-label={item.is_active ? 'Deactivate assignment' : 'Activate assignment'}>{item.is_active ? <UserXIcon className="h-4 w-4" /> : <UserCheckIcon className="h-4 w-4" />}</Button></div></td></tr>)}</tbody></table>}
+        {assignments.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">{t('teachers.noAssignments')}</div> :
+        <table className="w-full text-sm"><thead><tr className="text-left text-xs font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800"><th className="px-4 py-3">Teacher</th><th className="px-4 py-3">{t('teachers.subject')}</th><th className="px-4 py-3">{t('teachers.classroom')}</th><th className="px-4 py-3">{t('teachers.academicPeriod')}</th><th className="px-4 py-3">{t('teachers.role')}</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{assignments.map((item) => <tr key={item.id}><td className="px-4 py-3 font-semibold">{item.teacher_name}</td><td className="px-4 py-3">{item.subject_name}</td><td className="px-4 py-3">{item.classroom_name}</td><td className="px-4 py-3">{item.academic_year_name} · Term {item.term_number}</td><td className="px-4 py-3">{item.role === 'LEAD' ? t('teachers.leadTeacher') : t('teachers.assistantTeacher')}</td><td className="px-4 py-3"><Badge tone={item.is_active ? 'emerald' : 'slate'}>{item.is_active ? t('teachers.active') : t('teachers.inactive')}</Badge></td><td className="px-4 py-3"><div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => openAssignmentEdit(item)} aria-label={t('teachers.editAssignment')}><PencilIcon className="h-4 w-4" /></Button><Button variant="ghost" onClick={() => void toggleAssignment(item)} aria-label={item.is_active ? t('teachers.deactivate') : t('teachers.activate')}>{item.is_active ? <UserXIcon className="h-4 w-4" /> : <UserCheckIcon className="h-4 w-4" />}</Button></div></td></tr>)}</tbody></table>}
       </Card>
     </section>}
     {assignmentOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setAssignmentOpen(false); }}><Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto p-0"><div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4"><div><h2 className="font-display text-xl font-extrabold">{editingAssignment ? 'Edit teaching assignment' : 'Create teaching assignment'}</h2><p className="text-sm text-slate-400">Choose the teacher, subject and classroom. The academic year and term follow the classroom.</p></div><button onClick={() => setAssignmentOpen(false)} className="rounded-xl p-2 text-slate-400 hover:bg-slate-100"><XIcon className="h-5 w-5" /></button></div>
