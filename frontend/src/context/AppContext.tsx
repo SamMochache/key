@@ -31,7 +31,7 @@ interface AppState {
   toggleDark: () => void;
   language: Language;
   setLanguage: (language: Language) => void;
-  t: (key: TranslationKey) => string;
+  t: (key: TranslationKey, values?: Record<string, string | number>) => string;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -63,7 +63,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const t = useCallback((key: TranslationKey) => translate(language, key), [language]);
+  const t = useCallback((key: TranslationKey, values?: Record<string, string | number>) => translate(language, key, values), [language]);
 
   useEffect(() => {
     document.documentElement.lang = language;
