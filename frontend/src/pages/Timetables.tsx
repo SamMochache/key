@@ -211,7 +211,7 @@ export function Timetables() {
         {entryForm.classroom && assignments.some((item) => item.classroom === entryForm.classroom && item.is_active) && eligibleTeacherSubjects.length === 0 && <p className="text-xs text-amber-600 dark:text-amber-400">{t('timetables.assignmentDates')}</p>}
         {entryForm.classroom && eligibleTeacherSubjects.length > 0 && !eligibleTeacherSubjects.some((item) => item.id === entryForm.teacher_subject) && <p className="text-xs text-slate-500 dark:text-slate-400">{t('timetables.activeAssignmentsOnly')}</p>}
         <Input label={t('timetables.roomOptional')} value={entryForm.room} onChange={(value) => setEntryForm({ ...entryForm, room: value })} />
-        <div className="flex justify-end gap-2 pt-2"><Button variant="secondary" onClick={() => setEntryOpen(false)}>{t('timetables.cancel')}</Button><Button onClick={addEntry} disabled={saving || !entryForm.period || !entryForm.classroom || !eligibleTeacherSubjects.some((item) => item.id === entryForm.teacher_subject)}>{saving ? <Loader2Icon className="h-4 w-4 animate-spin" /> : <SaveIcon className="h-4 w-4" />} Save lesson</Button></div>
+        <div className="flex justify-end gap-2 pt-2"><Button variant="secondary" onClick={() => setEntryOpen(false)}>{t('timetables.cancel')}</Button><Button onClick={addEntry} disabled={saving || !entryForm.period || !entryForm.classroom || !eligibleTeacherSubjects.some((item) => item.id === entryForm.teacher_subject)}>{saving ? <Loader2Icon className="h-4 w-4 animate-spin" /> : <SaveIcon className="h-4 w-4" />}{t('timetables.saveLesson')}</Button></div>
       </div>
     </Modal>}
 
