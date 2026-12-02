@@ -66,7 +66,7 @@ export function Settings() {
   </div>;
 }
 
-function InstitutionBranding({ school, onCrop }: { school: import('../lib/api').School; onCrop: () => void }) {
+function InstitutionBranding({ school, onCrop }: { school: import('../lib/api').School; onCrop: () => void }) {\n  const { t } = useApp();
   return <Card className="p-6"><div className="mb-5 flex items-center gap-3"><Building2Icon className="h-5 w-5 text-brand-600" /><div><h2 className="font-display font-bold">{t('settings.branding')}</h2><p className="text-sm text-slate-400">{t('settings.brandingDescription')}</p></div></div><div className="flex flex-col gap-5 sm:flex-row sm:items-center"><div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">{school.logo ? <img src={school.logo} alt={school.name + ' logo'} className="h-full w-full object-contain p-2" /> : <ImageIcon className="h-8 w-8 text-slate-300" />}</div><div className="flex-1"><p className="font-semibold text-slate-800 dark:text-slate-100">{school.name}</p><p className="mt-1 text-sm text-slate-500">{t('settings.logoHint')}</p><Button className="mt-3" onClick={onCrop}><ImageIcon className="h-4 w-4" /> {school.logo ? t('settings.logoChange') : t('settings.logoUpload')}</Button></div></div></Card>;
 }
 
