@@ -11,7 +11,8 @@ import { cn } from '../lib/utils';
 import { createEnrollment, getClassroom, listAcademicYears, listEnrollments, listStudents, listTerms, type ApiAcademicYear, type ApiClassroom, type ApiEnrollment, type ApiStageSubject, type ApiStudent, type ApiTerm, listStageSubjects } from '../lib/api';
 import { useApp } from '../context/AppContext';
 
-export function ClassProfile() {\n  const { t } = useApp();
+export function ClassProfile() {
+  const { t } = useApp();
   const { id } = useParams();
   const [classroom, setClassroom] = useState<ApiClassroom | null>(null);
   const [enrollments, setEnrollments] = useState<ApiEnrollment[]>([]);
