@@ -11,7 +11,7 @@ import { changeMyPassword, getMyProfile, updateMyProfile } from '../lib/profileA
 export function Settings() {
   const { dark, toggleDark, refreshSession, school, role, t, setLanguage } = useApp();
   const [cropLogo, setCropLogo] = useState(false);
-  const [language, setLanguage] = useState('en');
+  const [preferredLanguage, setPreferredLanguage] = useState('en');
   const [timezone, setTimezone] = useState('Africa/Nairobi');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -24,7 +24,7 @@ export function Settings() {
     let cancelled = false;
     getMyProfile().then((data) => {
       if (cancelled) return;
-      setLanguage(data.preferred_language || 'en');
+      setPreferredLanguage(data.preferred_language || 'en');
       setTimezone(data.timezone || 'Africa/Nairobi');
     }).catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : t('settings.loadingError')); }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
@@ -33,9 +33,9 @@ export function Settings() {
   const savePreferences = async (event: React.FormEvent) => {
     event.preventDefault(); setSaving(true); setMessage(''); setError('');
     try {
-      await updateMyProfile({ preferred_language: language, timezone });
+      await updateMyProfile({ preferred_language: preferredLanguage, timezone });
       await refreshSession();
-      setLanguage(language as 'en' | 'ko'); setMessage(t('settings.preferencesSaved'));
+      setLanguage(preferredLanguage as 'en' | 'ko'); setMessage(t('settings.preferencesSaved'));
     } catch (err) { setError(err instanceof Error ? err.message : t('settings.preferencesError')); }
     finally { setSaving(false); }
   };
@@ -59,7 +59,7 @@ export function Settings() {
       {role === "admin" && school && <InstitutionBranding school={school} onCrop={() => setCropLogo(true)} />}
       {cropLogo && school && <ImageCropDialog title={t('settings.logoCropTitle')} description={t('settings.logoCropDescription')} onClose={() => setCropLogo(false)} onComplete={async (file) => { await updateSchoolLogo(school.id, file); await refreshSession(); setMessage(t('settings.logoUpdated')); setError(""); }} />}
 
-      <Card className="p-6"><div className="flex items-center gap-3 mb-5"><GlobeIcon className="h-5 w-5 text-brand-600" /><div><h2 className="font-display font-bold">{t('settings.preferences')}</h2><p className="text-sm text-slate-400">{t('settings.preferencesDescription')}</p></div></div><form onSubmit={savePreferences} className="grid sm:grid-cols-2 gap-5"><Select label={t('settings.language')} value={language} onChange={setLanguage} options={[[ 'en', t('language.english') ], [ 'ko', t('language.korean') ]]} /><Select label={t('settings.timezone')} value={timezone} onChange={setTimezone} options={[["Africa/Nairobi", "Africa/Nairobi"], ["UTC", "UTC"]]} /><div className="sm:col-span-2 flex justify-end"><Button type="submit" disabled={saving}>{saving ? <Loader2Icon className="h-4 w-4 animate-spin" /> : <SaveIcon className="h-4 w-4" />}{saving ? t('settings.saving') : t('settings.savePreferences')}</Button></div></form></Card>
+      <Card className="p-6"><div className="flex items-center gap-3 mb-5"><GlobeIcon className="h-5 w-5 text-brand-600" /><div><h2 className="font-display font-bold">{t('settings.preferences')}</h2><p className="text-sm text-slate-400">{t('settings.preferencesDescription')}</p></div></div><form onSubmit={savePreferences} className="grid sm:grid-cols-2 gap-5"><Select label={t('settings.language')} value={preferredLanguage} onChange={setPreferredLanguage} options={[[ 'en', t('language.english') ], [ 'ko', t('language.korean') ]]} /><Select label={t('settings.timezone')} value={timezone} onChange={setTimezone} options={[["Africa/Nairobi", "Africa/Nairobi"], ["UTC", "UTC"]]} /><div className="sm:col-span-2 flex justify-end"><Button type="submit" disabled={saving}>{saving ? <Loader2Icon className="h-4 w-4 animate-spin" /> : <SaveIcon className="h-4 w-4" />}{saving ? t('settings.saving') : t('settings.savePreferences')}</Button></div></form></Card>
       <Card className="p-6"><div className="flex items-center gap-3 mb-5"><span className="h-10 w-10 rounded-2xl bg-brand-50 dark:bg-slate-800 flex items-center justify-center text-brand-600"><KeyRoundIcon className="h-5 w-5" /></span><div><h2 className="font-display font-bold">{t('settings.password')}</h2><p className="text-sm text-slate-400">{t('settings.passwordDescription')}</p></div></div><form onSubmit={savePassword} className="grid sm:grid-cols-2 gap-5"><Password label={t('settings.currentPassword')} value={password.current_password} onChange={(value) => setPassword({ ...password, current_password: value })} /><Password label={t('settings.newPassword')} value={password.new_password} onChange={(value) => setPassword({ ...password, new_password: value })} /><Password label={t('settings.confirmPassword')} value={password.confirm_password} onChange={(value) => setPassword({ ...password, confirm_password: value })} /><div className="sm:col-span-2 flex justify-end"><Button type="submit" disabled={passwordSaving}>{passwordSaving ? <Loader2Icon className="h-4 w-4 animate-spin" /> : <KeyRoundIcon className="h-4 w-4" />}{passwordSaving ? t('settings.changingPassword') : t('settings.changePassword')}</Button></div></form></Card>
       <Card className="p-6 flex items-center justify-between gap-4"><div><h2 className="font-display font-bold">{t('settings.appearance')}</h2><p className="text-sm text-slate-400">{t('settings.appearanceDescription')}</p></div><Button variant="secondary" onClick={toggleDark}>{dark ? t('settings.lightMode') : t('settings.darkMode')}</Button></Card>
     </div>
