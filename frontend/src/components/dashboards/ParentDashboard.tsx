@@ -19,7 +19,7 @@ export function ParentDashboard({ name }: { name: string }) {
       .then(setChildren)
       .catch((err) => setError(err instanceof Error ? err.message : t('dashboard.errorLoading')))
       .finally(() => setLoading(false));
-  }, []);
+  }, [t]);
 
   return (
     <div>
