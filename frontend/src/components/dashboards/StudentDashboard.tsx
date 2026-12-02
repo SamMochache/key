@@ -40,7 +40,7 @@ export function StudentDashboard({ name }: { name: string }) {
         const evaluationLists = await Promise.all(graded.map(s => listEvaluations(s.id)));
         if (mounted) setEvaluations(evaluationLists.flat().filter(e => e.published));
       } catch (err) {
-        if (mounted) setError(err instanceof Error ? err.message : t('dashboard.learningProgress'));
+        if (mounted) setError(err instanceof Error ? err.message : t('dashboard.errorLoading'));
       } finally { if (mounted) setLoading(false); }
     }
     void load();
