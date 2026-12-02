@@ -41,7 +41,7 @@ export function AdminDashboard({ name }: { name: string }) {
       })
       .catch(err => setError(err instanceof Error ? err.message : t('dashboard.errorLoading')))
       .finally(() => setLoading(false));
-  }, []);
+  }, [t]);
 
   const schoolName = school?.name || 'KEY platform';
   const summary = analytics?.summary;
