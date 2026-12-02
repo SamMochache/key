@@ -238,9 +238,9 @@ export function Lessons() {
                           </p>
                           {(lesson.started_at || lesson.ended_at) && (
                             <p className="mt-1 text-xs text-slate-400">
-                              {lesson.started_at ? `Started ${new Date(lesson.started_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                              {lesson.started_at ? `${t('lessons.started')} ${new Date(lesson.started_at).toLocaleTimeString(language === 'ko' ? 'ko-KR' : undefined, { hour: '2-digit', minute: '2-digit' })}` : ''}
                               {lesson.started_at && lesson.ended_at ? ' · ' : ''}
-                              {lesson.ended_at ? `Completed ${new Date(lesson.ended_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                              {lesson.ended_at ? `${t('lessons.completedAt')} ${new Date(lesson.ended_at).toLocaleTimeString(language === 'ko' ? 'ko-KR' : undefined, { hour: '2-digit', minute: '2-digit' })}` : ''}
                             </p>
                           )}
                         </div>
