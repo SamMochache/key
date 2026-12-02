@@ -123,7 +123,7 @@ export function ClassProfile() {
   return (
     <div>
       <Link to="/classes" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-400 hover:text-brand-600 mb-4"><ArrowLeftIcon className="h-4 w-4" />{t('classProfile.allClasses')}</Link>
-      <PageHeader title={classroom.name} description={`${classroom.stage_name} · ${classroom.academic_year_name} · Term ${classroom.term_number}`} />
+      <PageHeader title={classroom.name} description={`${classroom.stage_name} · ${classroom.academic_year_name} · ${t('classProfile.term')} ${classroom.term_number}`} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatBox label={t('classProfile.students')} value={classroom.student_count} icon={<UsersIcon className="h-4 w-4" />} />
