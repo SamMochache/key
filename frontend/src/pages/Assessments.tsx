@@ -41,7 +41,8 @@ function label(value: string, t: (key: TranslationKey) => string) {
   return t(key) !== key ? t(key) : t(statusKey) !== statusKey ? t(statusKey) : value.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-export function Assessments() {\n  const { t, language } = useApp();
+export function Assessments() {
+  const { t, language } = useApp();
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [assessments, setAssessments] = useState<ApiAssessment[]>([]);
   const [submissions, setSubmissions] = useState<ApiSubmission[]>([]);
