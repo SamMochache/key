@@ -4,7 +4,8 @@ import { Activity, Building2, GraduationCap, Users } from 'lucide-react';
 import { listSchools, type School } from '../lib/api';
 import { getPlatformSummary, type PlatformSummary } from '../lib/platformApi';
 
-export function PlatformAnalytics() {\n  const { t } = useApp();
+export function PlatformAnalytics() {
+  const { t } = useApp();
   const [summary, setSummary] = useState<PlatformSummary | null>(null);
   const [schools, setSchools] = useState<School[]>([]);
   const [error, setError] = useState('');
