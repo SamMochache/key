@@ -10,7 +10,8 @@ import { listContacts, listMessages, markMessageRead, sendMessage, type Communic
 import { cn } from '../lib/utils';
 import { useApp } from '../context/AppContext';
 
-export function Communication() {\n  const { t, language } = useApp();
+export function Communication() {
+  const { t, language } = useApp();
   const [folder, setFolder] = useState<'inbox' | 'sent'>('inbox');
   const [messages, setMessages] = useState<CommunicationMessage[]>([]);
   const [contacts, setContacts] = useState<CommunicationContact[]>([]);
