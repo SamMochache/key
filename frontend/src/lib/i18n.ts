@@ -339,6 +339,7 @@ export const translations = {
 
 export type TranslationKey = keyof typeof translations.en;
 
-export function translate(language: Language, key: TranslationKey): string {
-  return translations[language][key] ?? translations.en[key] ?? key;
+export function translate(language: Language, key: TranslationKey, values: Record<string, string | number> = {}): string {
+  const message: string = translations[language][key] ?? translations.en[key] ?? key;
+  return message.replace(/{{(\\w+)}}/g, (_, name: string) => String(values[name] ?? `{{${name}}}`));
 }
