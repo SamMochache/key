@@ -17,7 +17,7 @@ export function ParentDashboard({ name }: { name: string }) {
   useEffect(() => {
     listMyChildren()
       .then(setChildren)
-      .catch((err) => setError(err instanceof Error ? err.message : t('dashboard.loadingLearners')))
+      .catch((err) => setError(err instanceof Error ? err.message : t('dashboard.errorLoading')))
       .finally(() => setLoading(false));
   }, []);
 
