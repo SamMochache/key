@@ -43,7 +43,7 @@ export function TeacherDashboard({ name }: { name: string }) {
       setAnalytics(analyticsData);
       setEvents(calendarEvents.filter(item => new Date(item.end_at).getTime() >= Date.now()).slice(0, 5));
     }).catch(err => setError(err instanceof Error ? err.message : t('dashboard.errorLoading')));
-  }, []);
+  }, [t]);
 
   const todayCode = weekday[new Date().getDay() - 1];
   const todaysClasses = useMemo(
