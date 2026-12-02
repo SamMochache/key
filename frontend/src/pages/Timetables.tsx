@@ -195,17 +195,17 @@ export function Timetables() {\n  const { t } = useApp();
           </tr>)}</tbody>
         </table>
       </div>
-      {periods.length === 0 && <div className="p-10"><EmptyState icon="CalendarClock" title="No periods configured" description="Add your school's teaching periods before building the weekly schedule." /></div>}
+      {periods.length === 0 && <div className="p-10"><EmptyState icon="CalendarClock" title={t('timetables.noPeriods')} description={t('timetables.configurePeriods')} /></div>}
     </Card>}
 
-    {!loading && !currentTimetable && <Card><EmptyState icon="CalendarClock" title="No timetable selected" description="Create a timetable for the selected academic year and term to start scheduling lessons." /></Card>}
+    {!loading && !currentTimetable && <Card><EmptyState icon="CalendarClock" title={t('timetables.noSelected')} description={t('timetables.createForPeriod')} /></Card>}
 
-    {entryOpen && <Modal title="Add timetable lesson" onClose={() => setEntryOpen(false)}>
+    {entryOpen && <Modal title={t('timetables.addLessonTitle')} onClose={() => setEntryOpen(false)}>
       <div className="space-y-4">
-        <Select label="Day" value={entryForm.weekday} onChange={(value) => setEntryForm({ ...entryForm, weekday: value as WeekDay })}>{DAYS.map((day) => <option key={day.key} value={day.key}>{day.label}</option>)}</Select>
-        <Select label="Period" value={entryForm.period} onChange={(value) => setEntryForm({ ...entryForm, period: value })}><option value="">Select period</option>{periods.filter((item) => !item.is_break).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.start_time.slice(0, 5)}–{item.end_time.slice(0, 5)}</option>)}</Select>
-        <Select label="Classroom" value={entryForm.classroom} onChange={(value) => setEntryForm({ ...entryForm, classroom: value, teacher_subject: '' })}>{classrooms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>
-        <Select label="Teacher / Subject" value={entryForm.teacher_subject} onChange={(value) => setEntryForm({ ...entryForm, teacher_subject: value })}><option value="">Select assignment</option>{eligibleTeacherSubjects.map((item) => <option key={item.id} value={item.id}>{item.subject_name} · {item.teacher_name}</option>)}</Select>
+        <Select label={t('timetables.day')} value={entryForm.weekday} onChange={(value) => setEntryForm({ ...entryForm, weekday: value as WeekDay })}>{DAYS.map((day) => <option key={day.key} value={day.key}>{t(day.label)}</option>)}</Select>
+        <Select label={t('timetables.period')} value={entryForm.period} onChange={(value) => setEntryForm({ ...entryForm, period: value })}><option value="">{t('timetables.selectPeriod')}</option>{periods.filter((item) => !item.is_break).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.start_time.slice(0, 5)}–{item.end_time.slice(0, 5)}</option>)}</Select>
+        <Select label={t('timetables.classroom')} value={entryForm.classroom} onChange={(value) => setEntryForm({ ...entryForm, classroom: value, teacher_subject: '' })}>{classrooms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>
+        <Select label={t('timetables.teacherSubject')} value={entryForm.teacher_subject} onChange={(value) => setEntryForm({ ...entryForm, teacher_subject: value })}><option value="">{t('timetables.selectAssignment')}</option>{eligibleTeacherSubjects.map((item) => <option key={item.id} value={item.id}>{item.subject_name} · {item.teacher_name}</option>)}</Select>
         {entryForm.classroom && !assignments.some((item) => item.classroom === entryForm.classroom) && <p className="text-xs text-amber-600 dark:text-amber-400">No active teacher–subject assignments exist for this classroom in the selected academic year and term. Create or activate a teacher-subject assignment first, then return here.</p>}
         {entryForm.classroom && assignments.some((item) => item.classroom === entryForm.classroom && item.is_active) && eligibleTeacherSubjects.length === 0 && <p className="text-xs text-amber-600 dark:text-amber-400">The active teacher–subject assignments for this classroom do not overlap this timetable’s effective dates. Update the assignment start/end dates or the timetable’s effective period before adding this lesson.</p>}
         {entryForm.classroom && eligibleTeacherSubjects.length > 0 && !eligibleTeacherSubjects.some((item) => item.id === entryForm.teacher_subject) && <p className="text-xs text-slate-500 dark:text-slate-400">Only assignments active during this timetable’s effective period are available.</p>}
