@@ -7,8 +7,10 @@ import { Button } from '../components/ui/Button';
 import { getCurrentUser } from '../lib/api';
 import { listSubmissions, type ApiSubmission } from '../lib/assessmentsApi';
 import { createEvidence, listEvidence, type ApiEvidence, type EvidenceType } from '../lib/evidenceApi';
+import { useApp } from '../context/AppContext';
+import type { TranslationKey } from '../lib/i18n';
 
-const typeLabels: Record<EvidenceType, string> = {
+const typeLabels: Record<EvidenceType, TranslationKey> = {
   DOCUMENT: 'Document',
   IMAGE: 'Image',
   VIDEO: 'Video',
@@ -26,7 +28,7 @@ const typeIcons: Record<EvidenceType, React.ElementType> = {
   OTHER: FileTextIcon,
 };
 
-export function Evidence() {
+export function Evidence() {\n  const { t } = useApp();
   const [role, setRole] = useState('');
   const [submissions, setSubmissions] = useState<ApiSubmission[]>([]);
   const [evidence, setEvidence] = useState<ApiEvidence[]>([]);
@@ -59,13 +61,13 @@ export function Evidence() {
       }
       if (resolvedRole === 'student') setSelectedSubmission('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load evidence.');
+      setError(err instanceof Error ? err.message : t('evidence.loadError'));
     } finally {
       setLoading(false);
     }
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); }, [t]);
 
   const visibleEvidence = useMemo(() => {
     if (!selectedSubmission) return evidence;
@@ -90,7 +92,7 @@ export function Evidence() {
       setShowForm(false);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to save evidence.');
+      setError(err instanceof Error ? err.message : t('evidence.saveError'));
     } finally {
       setSaving(false);
     }
@@ -99,9 +101,9 @@ export function Evidence() {
   return (
     <div>
       <PageHeader
-        title="Evidence"
-        description="Capture authentic learner work and connect it to the assessment record."
-        actions={canCreate ? <Button onClick={() => setShowForm((value) => !value)}><PlusIcon className="h-4 w-4" /> Add evidence</Button> : undefined}
+        title={t('evidence.title')}
+        description={t('evidence.description')}
+        actions={canCreate ? <Button onClick={() => setShowForm((value) => !value)}><PlusIcon className="h-4 w-4" />{t('evidence.add')}</Button> : undefined}
       />
 
       {error && <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
@@ -113,7 +115,7 @@ export function Evidence() {
               <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
                 Submission
                 <select value={selectedSubmission} onChange={(e) => setSelectedSubmission(e.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-                  <option value="">Select submission</option>
+                  <option value="">{t('evidence.selectSubmission')}</option>
                   {submissions.map((item) => <option key={item.id} value={item.id}>{item.student_name} — {item.admission_number}</option>)}
                 </select>
               </label>
@@ -124,13 +126,13 @@ export function Evidence() {
                 </select>
               </label>
             </div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Title<input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900" placeholder="e.g. Robotics prototype demonstration" /></label>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Description<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900" placeholder="What does this evidence demonstrate?" /></label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">{t('evidence.titleLabel')}<input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900" placeholder={t('evidence.titlePlaceholder')} /></label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">{t('evidence.descriptionLabel')}<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900" placeholder={t('evidence.descriptionPlaceholder')} /></label>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <label className="text-sm font-medium text-slate-700 dark:text-slate-200">URL<input type="url" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900" placeholder="https://..." /></label>
-              <label className="text-sm font-medium text-slate-700 dark:text-slate-200">File<input type="file" onChange={(e) => setForm({ ...form, file: e.target.files?.[0] || null })} className="mt-1.5 block w-full text-sm text-slate-500" /></label>
+              <label className="text-sm font-medium text-slate-700 dark:text-slate-200">{t('evidence.url')}<input type="url" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900" placeholder="https://..." /></label>
+              <label className="text-sm font-medium text-slate-700 dark:text-slate-200">{t('evidence.file')}<input type="file" onChange={(e) => setForm({ ...form, file: e.target.files?.[0] || null })} className="mt-1.5 block w-full text-sm text-slate-500" /></label>
             </div>
-            <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button><Button type="submit" disabled={saving || !selectedSubmission}>{saving ? 'Saving…' : 'Save evidence'}</Button></div>
+            <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setShowForm(false)}>{t('evidence.cancel')}</Button><Button type="submit" disabled={saving || !selectedSubmission}>{saving ? t('evidence.saving') : t('evidence.save')}</Button></div>
           </form>
         </Card>
       )}
@@ -138,23 +140,23 @@ export function Evidence() {
       <Card className="mb-6 p-4">
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Submission</label>
         <select value={selectedSubmission} onChange={(e) => setSelectedSubmission(e.target.value)} className="mt-1.5 w-full max-w-2xl rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-          <option value="">All submissions</option>
+          <option value="">{t('evidence.allSubmissions')}</option>
           {submissions.map((item) => <option key={item.id} value={item.id}>{item.student_name} — {item.admission_number} — {item.assessment}</option>)}
         </select>
       </Card>
 
-      {loading ? <Card className="p-8 text-center text-sm text-slate-500">Loading evidence…</Card> : visibleEvidence.length === 0 ? (
-        <Card className="p-8 text-center"><p className="font-semibold text-slate-800 dark:text-slate-100">No evidence yet</p><p className="mt-1 text-sm text-slate-500">Evidence added to assessment submissions will appear here.</p></Card>
+      {loading ? <Card className="p-8 text-center text-sm text-slate-500">{t('evidence.loading')}</Card> : visibleEvidence.length === 0 ? (
+        <Card className="p-8 text-center"><p className="font-semibold text-slate-800 dark:text-slate-100">{t('evidence.none')}</p><p className="mt-1 text-sm text-slate-500">{t('evidence.noneDescription')}</p></Card>
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {visibleEvidence.map((item) => {
             const Icon = typeIcons[item.evidence_type] || FileTextIcon;
             return <Card key={item.id} className="p-5">
-              <div className="flex items-start justify-between gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800"><Icon className="h-4 w-4" /></span><Badge tone="brand">{typeLabels[item.evidence_type]}</Badge></div>
+              <div className="flex items-start justify-between gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800"><Icon className="h-4 w-4" /></span><Badge tone="brand">{t(typeLabels[item.evidence_type])}</Badge></div>
               <h3 className="mt-4 font-semibold text-slate-800 dark:text-slate-100">{item.title}</h3>
               <p className="mt-1 text-xs text-slate-400">{item.student_name} · {item.assessment_title}</p>
               {item.description && <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">{item.description}</p>}
-              {(item.file_url || item.url) && <a href={item.file_url || item.url} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:underline">Open evidence <ExternalLinkIcon className="h-3.5 w-3.5" /></a>}
+              {(item.file_url || item.url) && <a href={item.file_url || item.url} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:underline">{t('evidence.open')} <ExternalLinkIcon className="h-3.5 w-3.5" /></a>}
             </Card>;
           })}
         </div>
