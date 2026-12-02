@@ -13,7 +13,8 @@ function readableError(error: unknown) {
   return message.slice(0, 500);
 }
 
-export function PlatformDashboard() {\n  const { t } = useApp();
+export function PlatformDashboard() {
+  const { t } = useApp();
   const [schools, setSchools] = useState<School[]>([]);
   const [summary, setSummary] = useState<PlatformSummary | null>(null);
   const [auditLogs, setAuditLogs] = useState<PlatformAuditLog[]>([]);
