@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { MouseEvent } from 'react';
+import { useApp } from '../context/AppContext';
 import { StudentProfile as LegacyStudentProfile } from './StudentProfileLegacy';
 
 const TAB_NAMES = new Set([
@@ -9,8 +10,10 @@ const TAB_NAMES = new Set([
 ]);
 
 const tabSlug = (label: string) => label.toLowerCase().replace(/\s+/g, '-');
+const TAB_LABEL_KEYS: Record<string, any> = { Overview: 'studentProfile.tab.overview', Enrollment: 'studentProfile.tab.enrollment', Attendance: 'studentProfile.tab.attendance', Assessments: 'studentProfile.tab.assessments', Assignments: 'studentProfile.tab.assignments', Behaviour: 'studentProfile.tab.behaviour', Portfolio: 'studentProfile.tab.portfolio', 'Teacher Notes': 'studentProfile.tab.teacherNotes', 'AI Reports': 'studentProfile.tab.aiReports' };
 
 export function StudentProfile() {
+  const { t } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -24,7 +27,7 @@ export function StudentProfile() {
     let attempts = 0;
     const interval = window.setInterval(() => {
       const button = [...document.querySelectorAll('button')]
-        .find((element) => element.textContent?.trim() === expected) as HTMLButtonElement | undefined;
+        .find((element) => element.textContent?.trim() === t(TAB_LABEL_KEYS[expected])) as HTMLButtonElement | undefined;
       if (button) {
         button.click();
         window.clearInterval(interval);
@@ -34,17 +37,18 @@ export function StudentProfile() {
     }, 50);
 
     return () => window.clearInterval(interval);
-  }, [location.search]);
+  }, [location.search, t]);
 
   const handleTabClick = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
     const button = target?.closest('button');
     const label = button?.textContent?.trim() || '';
-    if (!TAB_NAMES.has(label)) return;
+    const canonical = [...TAB_NAMES].find((name) => t(TAB_LABEL_KEYS[name]) === label);
+    if (!canonical) return;
 
     const params = new URLSearchParams(location.search);
-    if (label === 'Overview') params.delete('tab');
-    else params.set('tab', tabSlug(label));
+    if (canonical === 'Overview') params.delete('tab');
+    else params.set('tab', tabSlug(canonical));
     navigate({ pathname: location.pathname, search: params.toString() ? `?${params.toString()}` : '' }, { replace: true });
   };
 
