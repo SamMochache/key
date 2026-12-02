@@ -4,6 +4,7 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useApp } from '../context/AppContext';
+import type { TranslationKey } from '../lib/i18n';
 import {
   completeLesson,
   listLessons,
@@ -43,21 +44,21 @@ function defaultWeekStart() {
   return today.getDay() === 0 ? addDays(monday, 7) : monday;
 }
 
-function formatDay(value: string) {
+function formatDay(value: string, language: 'en' | 'ko') {
   const [year, month, day] = value.split('-').map(Number);
-  return new Intl.DateTimeFormat('en', {
+  return new Intl.DateTimeFormat(language === 'ko' ? 'ko-KR' : 'en', {
     weekday: 'long',
     day: 'numeric',
     month: 'short'
   }).format(new Date(year, month - 1, day));
 }
 
-function formatTime(value: string) {
+function formatTime(value: string, language: 'en' | 'ko') {
   if (!value) return '—';
   const [hours, minutes] = value.split(':');
   const date = new Date();
   date.setHours(Number(hours), Number(minutes), 0, 0);
-  return new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' }).format(date);
+  return new Intl.DateTimeFormat(language === 'ko' ? 'ko-KR' : 'en', { hour: 'numeric', minute: '2-digit' }).format(date);
 }
 
 function statusTone(status: LessonStatus): 'brand' | 'emerald' | 'warm' | 'slate' | 'rose' {
@@ -67,12 +68,15 @@ function statusTone(status: LessonStatus): 'brand' | 'emerald' | 'warm' | 'slate
   return 'warm';
 }
 
-function statusLabel(status: LessonStatus) {
-  return status.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+function statusLabel(status: LessonStatus, t: (key: TranslationKey) => string) {
+  const keys: Record<LessonStatus, TranslationKey> = {
+    SCHEDULED: 'lessons.status.scheduled', IN_PROGRESS: 'lessons.status.inProgress', COMPLETED: 'lessons.status.completed', CANCELLED: 'lessons.status.cancelled', MISSED: 'lessons.status.missed'
+  };
+  return t(keys[status]);
 }
 
 export function Lessons() {
-  const { role } = useApp();
+  const { role, t, language } = useApp();
   const [selectedDate, setSelectedDate] = useState(defaultWeekStart);
   const [lessons, setLessons] = useState<ApiLesson[]>([]);
   const [loading, setLoading] = useState(true);
