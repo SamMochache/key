@@ -11,12 +11,12 @@ import { useApp } from '../context/AppContext';
 import type { TranslationKey } from '../lib/i18n';
 
 const typeLabels: Record<EvidenceType, TranslationKey> = {
-  DOCUMENT: 'Document',
-  IMAGE: 'Image',
-  VIDEO: 'Video',
-  LINK: 'Link',
-  OBSERVATION: 'Observation',
-  OTHER: 'Other',
+  DOCUMENT: 'evidence.type.document',
+  IMAGE: 'evidence.type.image',
+  VIDEO: 'evidence.type.video',
+  LINK: 'evidence.type.link',
+  OBSERVATION: 'evidence.type.observation',
+  OTHER: 'evidence.type.other',
 };
 
 const typeIcons: Record<EvidenceType, React.ElementType> = {
@@ -114,16 +114,16 @@ export function Evidence() {
           <form onSubmit={handleCreate} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                Submission
+                {t('evidence.submission')}
                 <select value={selectedSubmission} onChange={(e) => setSelectedSubmission(e.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
                   <option value="">{t('evidence.selectSubmission')}</option>
                   {submissions.map((item) => <option key={item.id} value={item.id}>{item.student_name} — {item.admission_number}</option>)}
                 </select>
               </label>
               <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                Evidence type
+                {t('evidence.type')}
                 <select value={form.evidence_type} onChange={(e) => setForm({ ...form, evidence_type: e.target.value as EvidenceType })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-                  {Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  {Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{t(typeLabels[value as EvidenceType])}</option>)}
                 </select>
               </label>
             </div>
