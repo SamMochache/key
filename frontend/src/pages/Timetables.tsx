@@ -7,12 +7,14 @@ import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
 import { listAcademicYears, listClassrooms, listSchools, listTerms, type ApiAcademicYear, type ApiClassroom, type ApiTerm, type School } from '../lib/api';
 import { archiveTimetable, createPeriod, createTimetable, createTimetableEntry, createTimetableVersion, deleteTimetableEntry, listPeriods, listTeacherSubjects, listTimetableEntries, listTimetables, publishTimetable, type ApiPeriod, type ApiTeacherSubject, type ApiTimetable, type ApiTimetableEntry, type WeekDay } from '../lib/timetableApi';
+import { useApp } from '../context/AppContext';
+import type { TranslationKey } from '../lib/i18n';
 
-const DAYS: Array<{ key: WeekDay; label: string }> = [
-  { key: 'MONDAY', label: 'Monday' }, { key: 'TUESDAY', label: 'Tuesday' }, { key: 'WEDNESDAY', label: 'Wednesday' }, { key: 'THURSDAY', label: 'Thursday' }, { key: 'FRIDAY', label: 'Friday' },
+const DAYS: Array<{ key: WeekDay; label: TranslationKey }> = [
+  { key: 'MONDAY', label: 'timetables.day.monday' }, { key: 'TUESDAY', label: 'timetables.day.tuesday' }, { key: 'WEDNESDAY', label: 'timetables.day.wednesday' }, { key: 'THURSDAY', label: 'timetables.day.thursday' }, { key: 'FRIDAY', label: 'timetables.day.friday' },
 ];
 
-export function Timetables() {
+export function Timetables() {\n  const { t } = useApp();
   const [years, setYears] = useState<ApiAcademicYear[]>([]);
   const [terms, setTerms] = useState<ApiTerm[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
@@ -55,37 +57,37 @@ export function Timetables() {
       setYears(yearData); setSchools(schoolData);
       setSelectedYear(yearData.find((item) => item.is_current)?.id || yearData[0]?.id || '');
       setSelectedSchool(schoolData[0]?.id || '');
-    }).catch((err) => setError(err instanceof Error ? err.message : 'Unable to load timetable options.')).finally(() => setLoading(false));
-  }, []);
+    }).catch((err) => setError(err instanceof Error ? err.message : t('timetables.error.options'))).finally(() => setLoading(false));
+  }, [t]);
 
   useEffect(() => {
     if (!selectedYear) return;
     listTerms({ academicYear: selectedYear }).then((data) => {
       setTerms(data); setSelectedTerm((current) => data.some((item) => item.id === current) ? current : (data.find((item) => item.is_current)?.id || data[0]?.id || ''));
-    }).catch((err) => setError(err instanceof Error ? err.message : 'Unable to load terms.'));
-  }, [selectedYear]);
+    }).catch((err) => setError(err instanceof Error ? err.message : t('timetables.error.terms')));
+  }, [selectedYear, t]);
 
   useEffect(() => {
     if (!selectedYear || !selectedTerm) return;
     listClassrooms({ academicYear: selectedYear, term: selectedTerm, active: true }).then((data) => {
       setClassrooms(data); setSelectedClassroom((current) => data.some((item) => item.id === current) ? current : data[0]?.id || '');
-    }).catch((err) => setError(err instanceof Error ? err.message : 'Unable to load classes.'));
+    }).catch((err) => setError(err instanceof Error ? err.message : t('timetables.error.classes')));
     listTimetables({ academicYear: selectedYear, term: selectedTerm }).then((data) => {
       setTimetables(data); setSelectedTimetable((current) => data.some((item) => item.id === current) ? current : data[0]?.id || '');
-    }).catch((err) => setError(err instanceof Error ? err.message : 'Unable to load timetables.'));
-  }, [selectedYear, selectedTerm]);
+    }).catch((err) => setError(err instanceof Error ? err.message : t('timetables.error.timetables')));
+  }, [selectedYear, selectedTerm, t]);
 
   useEffect(() => {
     if (!selectedSchool) return;
-    listPeriods(selectedSchool).then(setPeriods).catch((err) => setError(err instanceof Error ? err.message : 'Unable to load periods.'));
-  }, [selectedSchool]);
+    listPeriods(selectedSchool).then(setPeriods).catch((err) => setError(err instanceof Error ? err.message : t('timetables.error.periods')));
+  }, [selectedSchool, t]);
 
   useEffect(() => {
     if (!selectedTimetable) { setEntries([]); return; }
     listTimetableEntries({ timetable: selectedTimetable })
       .then(setEntries)
-      .catch((err) => setError(err instanceof Error ? err.message : 'Unable to load timetable entries.'));
-  }, [selectedTimetable]);
+      .catch((err) => setError(err instanceof Error ? err.message : t('timetables.error.entries')));
+  }, [selectedTimetable, t]);
 
   // Load all active teacher-subject assignments for the selected academic period.
   // The classroom is selected inside the Add Lesson modal, so filtering the API
@@ -96,7 +98,7 @@ export function Timetables() {
       .then(setAssignments)
       .catch((err) => {
         setAssignments([]);
-        setError(err instanceof Error ? err.message : 'Unable to load teacher-subject assignments.');
+        setError(err instanceof Error ? err.message : t('timetables.error.assignments'));
       });
   }, [selectedYear, selectedTerm]);
 
@@ -110,9 +112,9 @@ export function Timetables() {
     setSaving(true); setError('');
     try {
       const selected = terms.find((item) => item.id === selectedTerm);
-      const created = await createTimetable({ school: selectedSchool, academic_year: selectedYear, term: selectedTerm, name: `Weekly Timetable ${new Date().getFullYear()}`, version: 1, status: 'DRAFT', effective_from: selected?.start_date });
+      const created = await createTimetable({ school: selectedSchool, academic_year: selectedYear, term: selectedTerm, name: t('timetables.weeklyName', { year: new Date().getFullYear() }), version: 1, status: 'DRAFT', effective_from: selected?.start_date });
       await refreshTimetables(created.id);
-    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to create timetable.'); } finally { setSaving(false); }
+    } catch (err) { setError(err instanceof Error ? err.message : t('timetables.error.create')); } finally { setSaving(false); }
   };
 
   const addEntry = async () => {
@@ -121,7 +123,7 @@ export function Timetables() {
     try {
       await createTimetableEntry({ timetable: selectedTimetable, weekday: entryForm.weekday, period: entryForm.period, classroom: entryForm.classroom, teacher_subject: entryForm.teacher_subject, room: entryForm.room });
       setEntries(await listTimetableEntries({ timetable: selectedTimetable })); setEntryOpen(false); setEntryForm({ weekday: 'MONDAY', period: '', classroom: selectedClassroom, teacher_subject: '', room: '' });
-    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to add timetable entry.'); } finally { setSaving(false); }
+    } catch (err) { setError(err instanceof Error ? err.message : t('timetables.error.addEntry')); } finally { setSaving(false); }
   };
 
   const addPeriod = async () => {
@@ -130,31 +132,31 @@ export function Timetables() {
     try {
       const created = await createPeriod({ school: selectedSchool, ...periodForm, sequence: Number(periodForm.sequence) });
       setPeriods((current) => [...current, created].sort((a, b) => a.sequence - b.sequence)); setPeriodOpen(false); setPeriodForm({ name: '', sequence: '', start_time: '08:00', end_time: '08:45', is_break: false });
-    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to create period.'); } finally { setSaving(false); }
+    } catch (err) { setError(err instanceof Error ? err.message : t('timetables.error.createPeriod')); } finally { setSaving(false); }
   };
 
   const publish = async () => {
     if (!currentTimetable) return;
     setSaving(true); setError('');
-    try { const updated = await publishTimetable(currentTimetable.id); setTimetables((current) => current.map((item) => item.id === updated.id ? updated : item)); } catch (err) { setError(err instanceof Error ? err.message : 'Unable to publish timetable.'); } finally { setSaving(false); }
+    try { const updated = await publishTimetable(currentTimetable.id); setTimetables((current) => current.map((item) => item.id === updated.id ? updated : item)); } catch (err) { setError(err instanceof Error ? err.message : t('timetables.error.publish')); } finally { setSaving(false); }
   };
 
   const archive = async () => {
     if (!currentTimetable) return;
     setSaving(true); setError('');
-    try { const updated = await archiveTimetable(currentTimetable.id); setTimetables((current) => current.map((item) => item.id === updated.id ? updated : item)); } catch (err) { setError(err instanceof Error ? err.message : 'Unable to archive timetable.'); } finally { setSaving(false); }
+    try { const updated = await archiveTimetable(currentTimetable.id); setTimetables((current) => current.map((item) => item.id === updated.id ? updated : item)); } catch (err) { setError(err instanceof Error ? err.message : t('timetables.error.archive')); } finally { setSaving(false); }
   };
 
   const newVersion = async () => {
     if (!currentTimetable) return;
     setSaving(true); setError('');
-    try { const created = await createTimetableVersion(currentTimetable.id); await refreshTimetables(created.id); } catch (err) { setError(err instanceof Error ? err.message : 'Unable to create a new timetable version.'); } finally { setSaving(false); }
+    try { const created = await createTimetableVersion(currentTimetable.id); await refreshTimetables(created.id); } catch (err) { setError(err instanceof Error ? err.message : t('timetables.error.version')); } finally { setSaving(false); }
   };
 
   const removeEntry = async (id: string) => {
     if (!currentTimetable || currentTimetable.status === 'PUBLISHED') return;
     setSaving(true); setError('');
-    try { await deleteTimetableEntry(id); setEntries((current) => current.filter((item) => item.id !== id)); } catch (err) { setError(err instanceof Error ? err.message : 'Unable to delete entry.'); } finally { setSaving(false); }
+    try { await deleteTimetableEntry(id); setEntries((current) => current.filter((item) => item.id !== id)); } catch (err) { setError(err instanceof Error ? err.message : t('timetables.error.deleteEntry')); } finally { setSaving(false); }
   };
 
   return <div>
