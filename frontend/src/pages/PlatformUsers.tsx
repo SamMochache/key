@@ -4,7 +4,8 @@ import { Search, ShieldCheck, UserRound } from 'lucide-react';
 import { listSchools, type School } from '../lib/api';
 import { listPlatformUsers, setPlatformUserStatus, type PlatformUser } from '../lib/platformApi';
 
-export function PlatformUsers() {\n  const { t } = useApp();
+export function PlatformUsers() {
+  const { t } = useApp();
   const [users, setUsers] = useState<PlatformUser[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
   const [search, setSearch] = useState('');
