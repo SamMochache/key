@@ -17,7 +17,7 @@ export function StudentAIReports() {
   useEffect(() => {
     listPublishedAINarrativeReports()
       .then((data) => setReports(data.results))
-      .catch((err) => setError(err instanceof Error ? err.message : 'Unable to load your published reports.'))
+      .catch((err) => setError(err instanceof Error ? err.message : t('studentReports.error.load')))
       .finally(() => setLoading(false));
   }, []);
 
@@ -27,7 +27,7 @@ export function StudentAIReports() {
     try {
       await downloadPublishedAINarrativePdf(id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to download the report.');
+      setError(err instanceof Error ? err.message : t('studentReports.error.download'));
     } finally {
       setDownloading('');
     }
