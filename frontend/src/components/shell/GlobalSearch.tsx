@@ -88,7 +88,7 @@ export function GlobalSearch() {\n  const { t } = useApp();
       cancelled = true;
       window.clearTimeout(focusTimer);
     };
-  }, [open, q]);
+  }, [open, q, t]);
 
   const results = useMemo<Result[]>(() => {
     const term = q.trim().toLowerCase();
@@ -101,10 +101,10 @@ export function GlobalSearch() {\n  const { t } = useApp();
         to: `/students/${s.id}`,
         icon: <UsersIcon className="h-4 w-4" />,
       })),
-      ...teachers.map((t) => ({
+      ...teachers.map((teacher) => ({
         type: t('search.teacher'),
-        label: t.full_name,
-        sub: `${t.employee_number || t('search.teacher')} · ${t.department_name || t('search.teachingStaff')}`,
+        label: teacher.full_name,
+        sub: `${teacher.employee_number || t('search.teacher')} · ${teacher.department_name || t('search.teachingStaff')}`,
         to: `/teachers/${t.id}`,
         icon: <UsersIcon className="h-4 w-4" />,
       })),
@@ -136,7 +136,7 @@ export function GlobalSearch() {\n  const { t } = useApp();
     return base
       .filter((r) => (r.label + r.sub + r.type).toLowerCase().includes(term))
       .slice(0, 8);
-  }, [q, students, teachers, classrooms, subjects]);
+  }, [q, students, teachers, classrooms, subjects, t]);
 
   const go = (to: string) => {
     setOpen(false);
