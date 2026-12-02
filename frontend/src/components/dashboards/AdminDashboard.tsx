@@ -39,7 +39,7 @@ export function AdminDashboard({ name }: { name: string }) {
           .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())
           .slice(0, 6));
       })
-      .catch(err => setError(err instanceof Error ? err.message : t('dashboard.loading')))
+      .catch(err => setError(err instanceof Error ? err.message : t('dashboard.errorLoading')))
       .finally(() => setLoading(false));
   }, []);
 
