@@ -89,6 +89,29 @@ class IdentityApiTests(APITestCase):
         self.assertEqual(response.data["school_id"], str(self.school.id))
         self.assertNotIn("platform_admin", response.data)
 
+    def test_staff_flagged_teacher_can_only_list_own_school(self):
+        other_school = School.objects.create(
+            name="Other Tenant School",
+            short_name="OTHER",
+            city="Mombasa",
+        )
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.get(reverse("school-list"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        returned_ids = {item["id"] for item in response.data["results"]}
+        self.assertEqual(returned_ids, {str(self.school.id)})
+        self.assertNotIn(str(other_school.id), returned_ids)
+
+    def test_staff_flagged_teacher_school_me_returns_own_school(self):
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.get(reverse("school-me"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["id"], str(self.school.id))
+
     def test_inactive_school_admin_is_not_a_platform_admin(self):
         self.client.force_authenticate(self.inactive_admin)
 
