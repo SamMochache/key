@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 
 from apps.assessments.models.ai_narrative_report import AINarrativeReport
 from apps.identity.models import User
+from apps.identity.roles import get_user_role, is_platform_admin
 from apps.parents.models import Parent
 from apps.schools.models import School, SchoolAdministrator
 from apps.students.models import Student
@@ -39,19 +40,9 @@ class PlatformUserListView(APIView):
 
     @staticmethod
     def _role(user):
-        if user.is_superuser or (
-            user.is_staff and getattr(user, "school_admin_profile", None) is None
-        ):
+        if is_platform_admin(user):
             return "platform_admin"
-        if getattr(user, "school_admin_profile", None) is not None:
-            return "admin"
-        if getattr(user, "teacher_profile", None) is not None:
-            return "teacher"
-        if getattr(user, "student_profile", None) is not None:
-            return "student"
-        if getattr(user, "parent_profile", None) is not None:
-            return "parent"
-        return "user"
+        return get_user_role(user)
 
     @classmethod
     def _serialize(cls, user):
@@ -130,9 +121,7 @@ class PlatformUserStatusView(APIView):
                 {"detail": "You cannot deactivate your own platform account."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if user.is_superuser or (
-            user.is_staff and getattr(user, "school_admin_profile", None) is None
-        ):
+        if is_platform_admin(user):
             return Response(
                 {"detail": "Platform administrator accounts cannot be changed here."},
                 status=status.HTTP_403_FORBIDDEN,

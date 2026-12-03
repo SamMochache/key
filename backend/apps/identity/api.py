@@ -5,6 +5,8 @@ from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .roles import get_user_role, get_user_school, is_platform_admin
+
 
 class CurrentUserView(APIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -31,24 +33,13 @@ class CurrentUserView(APIView):
             "timezone": user.timezone,
             "status": user.status,
         }
-        school_admin = getattr(user, "school_admin_profile", None)
-        if school_admin is not None and school_admin.is_active:
-            data["role"] = "admin"
-            data["school_id"] = str(school_admin.school_id)
-        elif user.is_superuser or user.is_staff:
-            data["role"] = "admin"
+        role = get_user_role(user)
+        data["role"] = role
+        school = get_user_school(user)
+        if school is not None:
+            data["school_id"] = str(school.id)
+        elif is_platform_admin(user):
             data["platform_admin"] = True
-        elif hasattr(user, "teacher_profile"):
-            data["role"] = "teacher"
-            data["school_id"] = str(user.teacher_profile.school_id)
-        elif hasattr(user, "parent_profile"):
-            data["role"] = "parent"
-            data["school_id"] = str(user.parent_profile.school_id)
-        elif hasattr(user, "student_profile"):
-            data["role"] = "student"
-            data["school_id"] = str(user.student_profile.school_id)
-        else:
-            data["role"] = "user"
         return data
 
     def get(self, request):
