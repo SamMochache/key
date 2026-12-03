@@ -1,69 +1,7 @@
 from rest_framework.permissions import BasePermission
 
 from apps.academics.models import ClassroomTeacherAssignment
-
-
-class UserRole:
-    ADMIN = "admin"
-    TEACHER = "teacher"
-    PARENT = "parent"
-    STUDENT = "student"
-    USER = "user"
-
-
-def get_user_role(user):
-    """Resolve the application role from the user's profile relationships."""
-    if not user or not user.is_authenticated:
-        return UserRole.USER
-    school_admin = getattr(user, "school_admin_profile", None)
-    if school_admin is not None and school_admin.is_active:
-        return UserRole.ADMIN
-    if user.is_superuser or user.is_staff:
-        return UserRole.ADMIN
-    if hasattr(user, "teacher_profile"):
-        return UserRole.TEACHER
-    if hasattr(user, "parent_profile"):
-        return UserRole.PARENT
-    if hasattr(user, "student_profile"):
-        return UserRole.STUDENT
-    return UserRole.USER
-
-
-def get_user_school(user):
-    """Return the institution associated with an institution-scoped user.
-
-    Platform staff/superusers intentionally have no single school context; an
-    institution administrator resolves through ``school_admin_profile``.
-    """
-    school_admin = getattr(user, "school_admin_profile", None)
-    if school_admin is not None and school_admin.is_active:
-        return school_admin.school
-    role = get_user_role(user)
-    if role == UserRole.TEACHER:
-        return user.teacher_profile.school
-    if role == UserRole.PARENT:
-        return user.parent_profile.school
-    if role == UserRole.STUDENT:
-        return user.student_profile.school
-    return None
-
-
-def is_platform_admin(user):
-    """Return True only for unrestricted platform administrators."""
-    return bool(
-        user
-        and user.is_authenticated
-        and user.is_superuser
-        or (
-            user
-            and user.is_authenticated
-            and user.is_staff
-            and getattr(user, "school_admin_profile", None) is None
-            and getattr(user, "teacher_profile", None) is None
-            and getattr(user, "parent_profile", None) is None
-            and getattr(user, "student_profile", None) is None
-        )
-    )
+from apps.identity.roles import UserRole, get_user_role, get_user_school, is_platform_admin
 
 
 def teacher_can_access_classroom(user, classroom_id):
