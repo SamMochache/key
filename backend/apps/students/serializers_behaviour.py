@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from apps.assessments.permissions import get_user_school
 
 from .models import BehaviourRecord, Student
 
@@ -20,7 +21,8 @@ class BehaviourRecordSerializer(serializers.ModelSerializer):
 
     def validate_student(self, student):
         request = self.context["request"]
-        if student.school_id != request.user.teacher_profile.school_id and not hasattr(request.user, "school_admin_profile"):
+        school = get_user_school(request.user)
+        if school is None or student.school_id != school.id:
             raise serializers.ValidationError("Select a learner from your institution.")
         return student
 
