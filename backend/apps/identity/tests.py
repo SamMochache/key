@@ -100,7 +100,7 @@ class IdentityApiTests(APITestCase):
         response = self.client.get(reverse("school-list"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        returned_ids = {item["id"] for item in response.data["results"]}
+        returned_ids = {item["id"] for item in response.data}
         self.assertEqual(returned_ids, {str(self.school.id)})
         self.assertNotIn(str(other_school.id), returned_ids)
 
