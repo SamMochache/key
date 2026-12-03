@@ -1,12 +1,11 @@
 from rest_framework import permissions, status, viewsets
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from apps.assessments.permissions import UserRole, get_user_role, get_user_school
 from apps.enrollment.models import Enrollment
-from apps.academics.models import ClassroomTeacherAssignment
 
-from .models import BehaviourRecord, Student
+from .models import BehaviourRecord
 from .serializers_behaviour import BehaviourRecordSerializer
 
 
