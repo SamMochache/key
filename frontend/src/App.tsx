@@ -85,5 +85,6 @@ export function App() {
 }
 
 function Forbidden() {
-  return <main className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 px-4"><div className="max-w-md text-center"><p className="text-sm font-bold uppercase tracking-wider text-rose-600">403</p><h1 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">Access denied</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Your account does not have permission to view this page.</p><a href="/" className="inline-block mt-6 rounded-2xl bg-brand-600 px-5 py-3 text-sm font-bold text-white">Return to dashboard</a></div></main>;
+  const { t } = useApp();
+  return <main className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 px-4"><div className="max-w-md text-center"><p className="text-sm font-bold uppercase tracking-wider text-rose-600">403</p><h1 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">{t('app.accessDenied')}</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{t('app.forbiddenDescription')}</p><a href="/" className="inline-block mt-6 rounded-2xl bg-brand-600 px-5 py-3 text-sm font-bold text-white">{t('app.returnDashboard')}</a></div></main>;
 }

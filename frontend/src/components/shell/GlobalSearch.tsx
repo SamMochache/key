@@ -12,6 +12,7 @@ import {
 import { AnimatePresence, motion } from 'framer-motion';
 import { listClassrooms, listStudents, listSubjects, listTeachers, type ApiClassroom, type ApiStudent, type ApiSubject, type ApiTeacher } from '../../lib/api';
 import { Avatar } from '../ui/Avatar';
+import { useApp } from '../../context/AppContext';
 
 interface Result {
   type: string;
@@ -23,6 +24,7 @@ interface Result {
 }
 
 export function GlobalSearch() {
+  const { t } = useApp();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [students, setStudents] = useState<ApiStudent[]>([]);
@@ -73,7 +75,7 @@ export function GlobalSearch() {
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Unable to search school data.');
+        setError(err instanceof Error ? err.message : t('search.noRecords'));
         setStudents([]);
         setTeachers([]);
         setClassrooms([]);
@@ -87,44 +89,44 @@ export function GlobalSearch() {
       cancelled = true;
       window.clearTimeout(focusTimer);
     };
-  }, [open, q]);
+  }, [open, q, t]);
 
   const results = useMemo<Result[]>(() => {
     const term = q.trim().toLowerCase();
 
     const base: Result[] = [
       ...students.map((s) => ({
-        type: 'Student',
+        type: t('search.student'),
         label: s.full_name,
         sub: `${s.admission_number} · ${s.school_name}`,
         to: `/students/${s.id}`,
         icon: <UsersIcon className="h-4 w-4" />,
       })),
-      ...teachers.map((t) => ({
-        type: 'Teacher',
-        label: t.full_name,
-        sub: `${t.employee_number || 'Teacher'} · ${t.department_name || 'Teaching staff'}`,
-        to: `/teachers/${t.id}`,
+      ...teachers.map((teacher) => ({
+        type: t('search.teacher'),
+        label: teacher.full_name,
+        sub: `${teacher.employee_number || t('search.teacher')} · ${teacher.department_name || t('search.teachingStaff')}`,
+        to: `/teachers/${teacher.id}`,
         icon: <UsersIcon className="h-4 w-4" />,
       })),
       ...classrooms.map((c) => ({
-        type: 'Class',
+        type: t('search.class'),
         label: c.name,
-        sub: `${c.primary_teacher_name || 'No primary teacher'} · ${c.student_count} students`,
+        sub: `${c.primary_teacher_name || t('search.noPrimaryTeacher')} · ${t('search.studentsCount', { count: c.student_count })}`,
         to: '/classes',
         icon: <SchoolIcon className="h-4 w-4" />,
       })),
       ...subjects.map((s) => ({
-        type: 'Subject',
+        type: t('search.subject'),
         label: s.name,
         sub: `${s.code} · ${s.curriculum_name}`,
         to: '/academics',
         icon: <BookOpenIcon className="h-4 w-4" />,
       })),
       {
-        type: 'Report',
-        label: 'AI Narrative Reports',
-        sub: 'Generate & publish',
+        type: t('search.report'),
+        label: t('search.aiReports'),
+        sub: t('search.generatePublish'),
         to: '/ai-reports',
         icon: <FileTextIcon className="h-4 w-4" />,
       },
@@ -135,7 +137,7 @@ export function GlobalSearch() {
     return base
       .filter((r) => (r.label + r.sub + r.type).toLowerCase().includes(term))
       .slice(0, 8);
-  }, [q, students, teachers, classrooms, subjects]);
+  }, [q, students, teachers, classrooms, subjects, t]);
 
   const go = (to: string) => {
     setOpen(false);
@@ -147,10 +149,10 @@ export function GlobalSearch() {
       <button
         onClick={() => setOpen(true)}
         className="flex items-center gap-2 rounded-2xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm text-slate-400 dark:text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors w-full max-w-xs"
-        aria-label="Open global search"
+        aria-label={t('search.open')}
       >
         <SearchIcon className="h-4 w-4" />
-        <span className="hidden sm:inline">Search students, teachers, classes…</span>
+        <span className="hidden sm:inline">{t('search.shortPlaceholder')}</span>
         <span className="hidden md:inline ml-auto text-[11px] font-semibold rounded-md bg-white dark:bg-slate-900 px-1.5 py-0.5 border border-slate-200 dark:border-slate-700">
           ⌘K
         </span>
@@ -179,7 +181,7 @@ export function GlobalSearch() {
                   ref={inputRef}
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder="Search students, teachers, classes, subjects…"
+                  placeholder={t('search.placeholder')}
                   className="flex-1 bg-transparent py-4 text-slate-800 dark:text-slate-100 outline-none placeholder:text-slate-400"
                   autoComplete="off"
                 />
@@ -195,7 +197,7 @@ export function GlobalSearch() {
                   </div>
                 ) : results.length === 0 ? (
                   <div className="py-10 text-center text-sm text-slate-400">
-                    {q.trim() ? `No matches for “${q}”.` : 'No searchable records found.'}
+                    {q.trim() ? t('search.noMatches', { query: q }) : t('search.noRecords')}
                   </div>
                 ) : (
                   results.map((r, i) => (
@@ -226,7 +228,7 @@ export function GlobalSearch() {
               </div>
 
               <div className="flex items-center gap-2 px-5 py-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400">
-                <CornerDownLeftIcon className="h-3.5 w-3.5" /> to open · Esc to close
+                <CornerDownLeftIcon className="h-3.5 w-3.5" /> {t('search.openHint')} · {t('search.closeHint')}
               </div>
             </motion.div>
           </motion.div>

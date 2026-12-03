@@ -13,6 +13,7 @@ import {
 import { listMyChildren, type ParentChild } from '../lib/parentApi';
 
 export function ParentAIReports() {
+  const { t, language } = useApp();
   const [reports, setReports] = useState<PublishedAINarrativeResponse[]>([]);
   const [children, setChildren] = useState<ParentChild[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,13 +57,13 @@ export function ParentAIReports() {
         if (failedRequests.length > 0) {
           setError(
             uniqueReports.length > 0
-              ? 'Some learner AI reports could not be loaded. The reports that are available are shown below.'
-              : 'Unable to load published AI narrative reports right now. Please try again shortly.',
+              ? t('parentReports.error.partial')
+              : t('parentReports.error.load'),
           );
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Unable to load learner reports.');
+          setError(err instanceof Error ? err.message : t('parentReports.error.learners'));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -81,7 +82,7 @@ export function ParentAIReports() {
     try {
       await downloadPublishedAINarrativePdf(id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to download the AI narrative report.');
+      setError(err instanceof Error ? err.message : t('parentReports.error.downloadAI'));
     } finally {
       setDownloading('');
     }
@@ -93,7 +94,7 @@ export function ParentAIReports() {
     try {
       await downloadStudentReport({ student: studentId });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to download the student progress report.');
+      setError(err instanceof Error ? err.message : t('parentReports.error.downloadProgress'));
     } finally {
       setDownloading('');
     }
@@ -102,19 +103,19 @@ export function ParentAIReports() {
   return (
     <div>
       <PageHeader
-        title="Learner Reports"
-        description="View published learning progress reports for the students linked to your parent account."
+        title={t('parentReports.title')}
+        description={t('parentReports.description')}
       />
 
       {error && <Card className="mb-5 p-4 border-rose-200 dark:border-rose-900"><p className="text-sm text-rose-600 dark:text-rose-400">{error}</p></Card>}
 
-      {loading && <Card className="p-10 flex flex-col items-center justify-center text-center"><Loader2Icon className="h-8 w-8 animate-spin text-brand-600 mb-4" /><p className="font-display font-bold text-slate-800 dark:text-slate-100">Loading learner reports…</p></Card>}
+      {loading && <Card className="p-10 flex flex-col items-center justify-center text-center"><Loader2Icon className="h-8 w-8 animate-spin text-brand-600 mb-4" /><p className="font-display font-bold text-slate-800 dark:text-slate-100">{t('parentReports.loading')}</p></Card>}
 
       {!loading && children.length > 0 && (
         <Card className="mb-6 overflow-hidden">
           <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800">
-            <h2 className="font-display font-extrabold text-lg text-slate-900 dark:text-white">Student Progress Reports</h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Download the latest academic progress report for each learner you are authorized to access.</p>
+            <h2 className="font-display font-extrabold text-lg text-slate-900 dark:text-white">{t('parentReports.progressReports')}</h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t('parentReports.downloadEach')}</p>
           </div>
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {children.filter((child) => child.can_view_reports).map((child) => (
@@ -123,12 +124,12 @@ export function ParentAIReports() {
                   <div className="h-10 w-10 rounded-2xl bg-brand-50 dark:bg-brand-500/10 flex items-center justify-center"><UserRoundIcon className="h-5 w-5 text-brand-600" /></div>
                   <div>
                     <p className="font-display font-bold text-slate-800 dark:text-slate-100">{child.full_name}</p>
-                    <p className="text-xs text-slate-400 mt-1">{child.admission_number} · {child.classroom?.name || 'Not currently enrolled'}</p>
+                    <p className="text-xs text-slate-400 mt-1">{child.admission_number} · {child.classroom?.name || t('parentReports.notEnrolled')}</p>
                   </div>
                 </div>
                 <Button variant="secondary" onClick={() => downloadProgress(child.id)} disabled={downloading === `progress:${child.id}`}>
                   {downloading === `progress:${child.id}` ? <Loader2Icon className="h-4 w-4 animate-spin" /> : <DownloadIcon className="h-4 w-4" />}
-                  {downloading === `progress:${child.id}` ? 'Preparing…' : 'Download progress PDF'}
+                  {downloading === `progress:${child.id}` ? t('parentReports.preparing') : t('parentReports.downloadProgress')}
                 </Button>
               </div>
             ))}
@@ -140,10 +141,10 @@ export function ParentAIReports() {
         <Card>
           <EmptyState
             icon="FileText"
-            title="No published AI narrative reports yet"
+            title={t('parentReports.noReports')}
             description={children.length > 0
-              ? 'Your linked learners are available above. AI narrative reports will appear here after the school reviews and publishes them.'
-              : 'No linked learners or published reports are available for this parent account.'}
+              ? t('parentReports.availableAbove')
+              : t('parentReports.noLinked')}
           />
         </Card>
       )}
@@ -154,35 +155,35 @@ export function ParentAIReports() {
             <div className="bg-brand-600 text-white px-6 py-5 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="font-display font-extrabold text-xl">{report.student_name}</p>
-                <p className="text-brand-100 text-sm mt-1">AI Learning Progress Report · {report.academic_year_name} · Term {report.term_number}</p>
+                <p className="text-brand-100 text-sm mt-1">{t('parentReports.aiProgress')} · {report.academic_year_name} · {t('aiReports.term')} {report.term_number}</p>
               </div>
               <Button variant="secondary" onClick={() => downloadAI(report.id)} disabled={downloading === `ai:${report.id}`}>
                 {downloading === `ai:${report.id}` ? <Loader2Icon className="h-4 w-4 animate-spin" /> : <DownloadIcon className="h-4 w-4" />}
-                {downloading === `ai:${report.id}` ? 'Preparing…' : 'Download AI PDF'}
+                {downloading === `ai:${report.id}` ? t('parentReports.preparing') : t('parentReports.downloadAI')}
               </Button>
             </div>
 
             <div className="px-6 py-5 grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-slate-100 dark:border-slate-800">
-              <Metric label="Assessment Avg" value={report.facts.assessment.average_percentage == null ? '—' : `${report.facts.assessment.average_percentage}%`} />
-              <Metric label="Attendance" value={report.facts.attendance.attendance_percentage == null ? '—' : `${report.facts.attendance.attendance_percentage}%`} />
-              <Metric label="Results" value={String(report.facts.assessment.published_results)} />
-              <Metric label="Evidence" value={`${report.facts.portfolio.items} / ${report.facts.portfolio.artifacts}`} />
+              <Metric label={t('aiReports.assessmentAvg')} value={report.facts.assessment.average_percentage == null ? '—' : `${report.facts.assessment.average_percentage}%`} />
+              <Metric label={t('aiReports.attendance')} value={report.facts.attendance.attendance_percentage == null ? '—' : `${report.facts.attendance.attendance_percentage}%`} />
+              <Metric label={t('parentReports.results')} value={String(report.facts.assessment.published_results)} />
+              <Metric label={t('parentReports.evidence')} value={`${report.facts.portfolio.items} / ${report.facts.portfolio.artifacts}`} />
             </div>
 
             <div className="px-6 py-6 space-y-6">
-              <Section title="Overall Progress" text={report.narrative.summary} />
-              <Section title="Strengths" text={report.narrative.strengths} />
-              <Section title="Areas for Development" text={report.narrative.development_areas} />
-              <Section title="Suggested Next Steps" text={report.narrative.next_steps} />
-              <Section title="Teacher Review Note" text={report.narrative.teacher_note} />
+              <Section title={t('aiReports.overallProgress')} text={report.narrative.summary} />
+              <Section title={t('aiReports.strengths')} text={report.narrative.strengths} />
+              <Section title={t('aiReports.development')} text={report.narrative.development_areas} />
+              <Section title={t('aiReports.nextSteps')} text={report.narrative.next_steps} />
+              <Section title={t('aiReports.teacherNote')} text={report.narrative.teacher_note} />
             </div>
 
             {report.facts.competencies.length > 0 && <div className="px-6 py-5 border-t border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2 mb-3"><SparklesIcon className="h-4 w-4 text-brand-600" /><h3 className="font-display font-bold text-slate-800 dark:text-slate-100">Competency Evidence</h3></div>
+              <div className="flex items-center gap-2 mb-3"><SparklesIcon className="h-4 w-4 text-brand-600" /><h3 className="font-display font-bold text-slate-800 dark:text-slate-100">{t('parentReports.competency')}</h3></div>
               <div className="flex flex-wrap gap-2">{report.facts.competencies.map((item) => <span key={item.name} className="rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">{item.name}: {item.highest_level}</span>)}</div>
             </div>}
 
-            <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-400 flex items-center gap-2"><FileTextIcon className="h-4 w-4" /> Published {report.published_at ? new Date(report.published_at).toLocaleString() : 'report'}. This is the official reviewed version.</div>
+            <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-400 flex items-center gap-2"><FileTextIcon className="h-4 w-4" /> {t('parentReports.published')} {report.published_at ? new Date(report.published_at).toLocaleString(language === 'ko' ? 'ko-KR' : 'en') : 'report'}. {t('parentReports.official')}</div>
           </Card>
         ))}
       </div>}

@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { login } from '../lib/api';
 
 export function Login() {
-  const { authStatus, refreshSession } = useApp();
+  const { authStatus, refreshSession, language, setLanguage, t } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState('');
@@ -27,7 +27,7 @@ export function Login() {
       await refreshSession();
       navigate((location.state as { from?: string } | null)?.from || '/', { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to sign in. Please check your credentials.');
+      setError(err instanceof Error ? err.message : t('login.defaultError'));
     } finally {
       setSubmitting(false);
     }
@@ -50,18 +50,18 @@ export function Login() {
             </div>
 
             <div className="mt-20 max-w-sm">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-400">School operating system</p>
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-400">{t('login.schoolSystem')}</p>
               <h2 className="mt-4 font-display text-4xl font-extrabold leading-tight tracking-tight">
-                Everything your school needs, in one place.
+                {t('login.heroTitle')}
               </h2>
               <p className="mt-5 text-sm leading-7 text-slate-300">
-                Manage learning, assessment, evidence, communication and student progress through one calm, connected experience.
+                {t('login.heroDescription')}
               </p>
             </div>
           </div>
 
           <div className="relative flex flex-wrap gap-2 pt-10">
-            {['Academics', 'Assessment', 'Student progress'].map((item) => (
+            {[t('login.academics'), t('login.assessment'), t('login.studentProgress')].map((item) => (
               <span key={item} className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-300">
                 {item}
               </span>
@@ -71,19 +71,23 @@ export function Login() {
 
         <div className="flex items-center px-6 py-10 sm:px-10 sm:py-12 lg:px-14">
           <div className="w-full max-w-md mx-auto">
-            <div className="mb-8 flex justify-center lg:justify-start">
+            <div className="mb-8 flex items-center justify-between gap-3">
               <img src="/key-logo.svg" alt="KEY" className="h-16 w-20 object-contain object-left" />
+              <select value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'ko')} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200" aria-label={t('language.label')}>
+                <option value="en">{t('language.english')}</option>
+                <option value="ko">{t('language.korean')}</option>
+              </select>
             </div>
 
             <div className="mb-8">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-600 dark:text-brand-400">Welcome back</p>
-              <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">Sign in to KEY</h1>
-              <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">Use your institution account to continue to your workspace.</p>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-600 dark:text-brand-400">{t('login.welcome')}</p>
+              <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">{t('login.title')}</h1>
+              <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{t('login.subtitle')}</p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">
               <label className="block">
-                <span className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">Email</span>
+                <span className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">{t('login.email')}</span>
                 <input
                   type="email"
                   autoComplete="email"
@@ -97,7 +101,7 @@ export function Login() {
 
               <label className="block">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Password</span>
+                  <span className="block text-sm font-semibold text-slate-700 dark:text-slate-300">{t('login.password')}</span>
                 </div>
                 <input
                   type="password"
@@ -105,7 +109,7 @@ export function Login() {
                   required
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Enter your password"
+                  placeholder={t('login.passwordPlaceholder')}
                   className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-600"
                 />
               </label>
@@ -122,13 +126,13 @@ export function Login() {
                 disabled={submitting}
                 className="w-full rounded-2xl bg-brand-600 px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-brand-600/15 transition-all hover:-translate-y-0.5 hover:opacity-95 hover:shadow-xl disabled:translate-y-0 disabled:opacity-60 disabled:shadow-none"
               >
-                {submitting ? 'Signing in…' : 'Sign in'}
+                {submitting ? t('login.signingIn') : t('login.signIn')}
               </button>
             </form>
 
             <div className="mt-8 flex items-center justify-center gap-2 text-xs text-slate-400 dark:text-slate-500">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              <span>Secure institution access</span>
+              <span>{t('login.secureAccess')}</span>
             </div>
           </div>
         </div>
