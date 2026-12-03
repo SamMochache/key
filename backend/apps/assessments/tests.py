@@ -4,7 +4,10 @@ from unittest.mock import MagicMock, patch
 from django.test import SimpleTestCase
 from rest_framework.test import APIRequestFactory
 
+from rest_framework.exceptions import ValidationError
+
 from apps.assessments.evidence_api_views import EvidenceAccessPermission, EvidenceViewSet
+from apps.assessments.evidence_serializers import EvidenceSerializer
 from apps.assessments.permissions import UserRole
 
 
@@ -62,3 +65,25 @@ class EvidenceTenantQuerysetTests(SimpleTestCase):
 
         self.assertIs(result, queryset)
         queryset.filter.assert_not_called()
+
+
+class EvidenceRelationshipTenantTests(SimpleTestCase):
+    @patch("apps.assessments.evidence_serializers.get_user_school", return_value=None)
+    @patch("apps.assessments.evidence_serializers.get_user_role", return_value=UserRole.ADMIN)
+    def test_platform_admin_cannot_link_evidence_to_cross_school_assessment(
+        self, _get_role, _get_school
+    ):
+        submission = SimpleNamespace(
+            enrollment=SimpleNamespace(
+                student=SimpleNamespace(school_id="school-a")
+            ),
+            assessment=SimpleNamespace(
+                teacher=SimpleNamespace(school_id="school-b")
+            ),
+        )
+        serializer = EvidenceSerializer(
+            context={"request": SimpleNamespace(user=object())}
+        )
+
+        with self.assertRaises(ValidationError):
+            serializer.validate({"submission": submission, "description": "Evidence note"})
