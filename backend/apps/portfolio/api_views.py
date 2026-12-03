@@ -35,6 +35,7 @@ class PortfolioAccessMixin:
                 raise PermissionDenied("Teacher profile not found.")
             qs = qs.filter(
                 student__enrollments__classroom__teacher_assignments__teacher_id=teacher.id,
+                student__enrollments__classroom__school_id=teacher.school_id,
                 student__enrollments__classroom__teacher_assignments__is_active=True,
             ).distinct()
         return qs
@@ -64,6 +65,7 @@ class PortfolioViewSet(PortfolioAccessMixin, viewsets.ModelViewSet):
             teacher = getattr(self.request.user, "teacher_profile", None)
             if teacher is None or not student.enrollments.filter(
                 classroom__teacher_assignments__teacher_id=teacher.id,
+                classroom__school_id=teacher.school_id,
                 classroom__teacher_assignments__is_active=True,
             ).exists():
                 raise PermissionDenied("You can only create a portfolio for a learner in an assigned classroom.")
@@ -80,6 +82,7 @@ class PortfolioViewSet(PortfolioAccessMixin, viewsets.ModelViewSet):
             teacher = getattr(self.request.user, "teacher_profile", None)
             if teacher is None or not student.enrollments.filter(
                 classroom__teacher_assignments__teacher_id=teacher.id,
+                classroom__school_id=teacher.school_id,
                 classroom__teacher_assignments__is_active=True,
             ).exists():
                 raise PermissionDenied("You can only manage portfolios for a learner in an assigned classroom.")
