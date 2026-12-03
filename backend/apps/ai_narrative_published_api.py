@@ -2,6 +2,7 @@ import logging
 from io import BytesIO
 from xml.sax.saxutils import escape
 
+from django.db.models import F
 from django.http import HttpResponse, JsonResponse
 from rest_framework import permissions, views
 from rest_framework.exceptions import PermissionDenied
@@ -85,6 +86,17 @@ class PublishedAINarrativeReportView(views.APIView):
         if request.query_params.get("student") and role in {UserRole.ADMIN, UserRole.TEACHER, UserRole.PARENT}:
             reports = reports.filter(student_id=request.query_params["student"])
 
+        if role == UserRole.TEACHER:
+            teacher = getattr(request.user, "teacher_profile", None)
+            if teacher is None:
+                raise PermissionDenied("Teacher profile not found.")
+            reports = reports.filter(
+                student__enrollments__academic_year_id=F("academic_year_id"),
+                student__enrollments__term_id=F("term_id"),
+                student__enrollments__classroom__teacher_assignments__teacher_id=teacher.id,
+                student__enrollments__classroom__teacher_assignments__is_active=True,
+            ).distinct()
+
         results = []
         for report in reports[:50]:
             try:
@@ -124,6 +136,16 @@ def _published_report_for_user(request, report_id):
         school = get_user_school(request.user)
         if school is not None and report.student.school_id != school.id:
             raise PermissionDenied("The report does not belong to your institution.")
+        if role == UserRole.TEACHER:
+            teacher = getattr(request.user, "teacher_profile", None)
+            if teacher is None or not Enrollment.objects.filter(
+                student_id=report.student_id,
+                academic_year_id=report.academic_year_id,
+                term_id=report.term_id,
+                classroom__teacher_assignments__teacher_id=teacher.id,
+                classroom__teacher_assignments__is_active=True,
+            ).exists():
+                raise PermissionDenied("You are not assigned to this learner's classroom for the report period.")
         return report
     raise PermissionDenied("You do not have access to published AI reports.")
 
