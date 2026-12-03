@@ -5,7 +5,7 @@ from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .roles import UserRole, get_user_role, get_user_school, is_platform_admin
+from .roles import get_user_role, get_user_school, is_platform_admin
 
 
 class CurrentUserView(APIView):
