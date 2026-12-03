@@ -221,7 +221,7 @@ class CompetencyEvaluationSerializer(serializers.ModelSerializer):
         return attrs
 
     class Meta:
-        model = CompetencyEvaluation:
+        model = CompetencyEvaluation
         fields = ["id", "evaluation", "competency", "competency_name", "level", "teacher_comment", "created_at", "updated_at"]
         read_only_fields = ["created_at", "updated_at"]
 
