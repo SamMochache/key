@@ -8,6 +8,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.assessments.evidence_api_views import EvidenceAccessPermission, EvidenceViewSet
 from apps.assessments.evidence_serializers import EvidenceSerializer
+from apps.assessments.serializers import CompetencyEvaluationSerializer
 from apps.assessments.competency_api_views import CompetencyViewSet
 from apps.assessments.permissions import UserRole
 
@@ -88,6 +89,25 @@ class EvidenceRelationshipTenantTests(SimpleTestCase):
 
         with self.assertRaises(ValidationError):
             serializer.validate({"submission": submission, "description": "Evidence note"})
+
+
+class CompetencyEvaluationRelationshipTests(SimpleTestCase):
+    @patch("apps.assessments.serializers.get_user_school", return_value=None)
+    def test_platform_admin_cannot_attach_another_school_competency(self, _get_school):
+        evaluation = SimpleNamespace(
+            submission=SimpleNamespace(
+                enrollment=SimpleNamespace(
+                    student=SimpleNamespace(school_id="school-a")
+                )
+            )
+        )
+        competency = SimpleNamespace(school_id="school-b")
+        serializer = CompetencyEvaluationSerializer(
+            context={"request": SimpleNamespace(user=object())}
+        )
+
+        with self.assertRaises(ValidationError):
+            serializer.validate({"evaluation": evaluation, "competency": competency})
 
 
 class CompetencyTenantQuerysetTests(SimpleTestCase):
