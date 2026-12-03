@@ -10,7 +10,7 @@ from apps.assessments.evidence_api_views import EvidenceAccessPermission, Eviden
 from apps.assessments.evidence_serializers import EvidenceSerializer
 from apps.assessments.serializers import CompetencyEvaluationSerializer
 from apps.assessments.competency_api_views import CompetencyViewSet
-from apps.assessments.permissions import UserRole
+from apps.assessments.permissions import UserRole, teacher_can_access_classroom
 
 
 class EvidenceAccessPermissionTests(SimpleTestCase):
@@ -144,3 +144,25 @@ class CompetencyTenantQuerysetTests(SimpleTestCase):
 
         self.assertIs(result, queryset)
         manager.all.assert_called_once()
+
+
+class TeacherClassroomTenantScopeTests(SimpleTestCase):
+    @patch("apps.assessments.permissions.ClassroomTeacherAssignment.objects")
+    @patch("apps.assessments.permissions.get_user_role", return_value=UserRole.TEACHER)
+    def test_teacher_classroom_access_requires_matching_school(
+        self, _get_role, assignments
+    ):
+        teacher = SimpleNamespace(id="teacher-a", school_id="school-a")
+        assignments.filter.return_value.exists.return_value = True
+
+        self.assertTrue(teacher_can_access_classroom(object_with_teacher(teacher), "class-a"))
+        assignments.filter.assert_called_once_with(
+            teacher_id="teacher-a",
+            classroom_id="class-a",
+            classroom__school_id="school-a",
+            is_active=True,
+        )
+
+
+def object_with_teacher(teacher):
+    return SimpleNamespace(teacher_profile=teacher)
