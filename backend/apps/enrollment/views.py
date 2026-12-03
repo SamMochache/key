@@ -56,6 +56,7 @@ class EnrollmentViewSet(viewsets.ModelViewSet):
                 return queryset.none()
             queryset = queryset.filter(
                 classroom__teacher_assignments__teacher_id=teacher.id,
+                classroom__school_id=teacher.school_id,
                 classroom__teacher_assignments__is_active=True,
             ).distinct()
         elif role == UserRole.STUDENT:
