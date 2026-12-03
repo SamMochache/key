@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework import serializers
 
 from .models import Artifact, Portfolio, PortfolioItem
@@ -5,6 +6,11 @@ from .models import Artifact, Portfolio, PortfolioItem
 
 class ArtifactSerializer(serializers.ModelSerializer):
     file_url = serializers.SerializerMethodField()
+
+    def validate_file(self, value):
+        if value is not None and not settings.DEBUG and not getattr(settings, "MEDIA_STORAGE_CONFIGURED", False):
+            raise serializers.ValidationError("File storage is not configured. Configure private object storage before uploading portfolio artifacts.")
+        return value
 
     def get_file_url(self, obj):
         if not obj.file:
