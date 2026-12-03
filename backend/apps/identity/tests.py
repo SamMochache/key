@@ -7,6 +7,8 @@ from rest_framework.test import APITestCase
 from apps.schools.models import School, SchoolAdministrator
 from apps.teachers.models.department import Department
 from apps.teachers.models.teacher import Teacher
+from apps.lessons.views import is_admin as is_lesson_admin, is_platform_admin as is_lesson_platform_admin
+from apps.communication.views import is_platform_admin as is_communication_platform_admin
 
 from .models import User
 
@@ -111,6 +113,11 @@ class IdentityApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["id"], str(self.school.id))
+
+    def test_staff_flagged_teacher_is_not_platform_admin_in_lessons_or_communications(self):
+        self.assertFalse(is_lesson_platform_admin(self.teacher_user))
+        self.assertFalse(is_communication_platform_admin(self.teacher_user))
+        self.assertFalse(is_lesson_admin(self.teacher_user))
 
     def test_inactive_school_admin_is_not_a_platform_admin(self):
         self.client.force_authenticate(self.inactive_admin)
