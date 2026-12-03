@@ -2,6 +2,8 @@ from django.db.models import Count, Q, Prefetch
 from rest_framework import permissions, status, viewsets
 from rest_framework.response import Response
 
+from apps.identity.roles import is_platform_admin
+
 from .models import AcademicYear, CambridgeStage, Classroom, ClassroomTeacherAssignment, Curriculum, MontessoriLevel, StageSubject, Subject, Term
 from .serializers import (
     AcademicYearSerializer,
@@ -26,11 +28,6 @@ def user_school(user):
     if student_profile is not None:
         return student_profile.school
     return None
-
-
-def is_platform_admin(user):
-    school_admin_profile = getattr(user, "school_admin_profile", None)
-    return bool(user.is_superuser or (user.is_staff and not school_admin_profile))
 
 
 def filter_catalog_school(queryset, request, relation):
