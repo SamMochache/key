@@ -111,9 +111,11 @@ class IdentityApiTests(APITestCase):
 
         students = self.client.get(reverse("student-list"))
         schools = self.client.get(reverse("school-list"))
+        platform_summary = self.client.get(reverse("platform-summary"))
 
         self.assertEqual(students.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(schools.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(platform_summary.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_staff_without_institution_profile_remains_platform_admin(self):
         platform_staff = User.objects.create_user(
