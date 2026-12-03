@@ -1,5 +1,7 @@
 from rest_framework import permissions, viewsets
 
+from apps.identity.roles import UserRole, get_user_role
+
 from .models import Programme
 from .serializers import ProgrammeSerializer
 from apps.assessments.permissions import get_user_school, is_platform_admin
@@ -9,9 +11,10 @@ class ProgrammeAdminPermission(permissions.BasePermission):
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:
             return False
+        role = get_user_role(request.user)
         if request.method in permissions.SAFE_METHODS:
-            return bool(request.user.is_staff or request.user.is_superuser or getattr(request.user, "teacher_profile", None) is not None or getattr(request.user, "student_profile", None) is not None)
-        return bool(request.user.is_staff or request.user.is_superuser)
+            return role in {UserRole.ADMIN, UserRole.TEACHER, UserRole.STUDENT}
+        return role == UserRole.ADMIN
 
 
 class ProgrammeViewSet(viewsets.ModelViewSet):
