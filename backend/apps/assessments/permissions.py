@@ -14,6 +14,7 @@ def teacher_can_access_classroom(user, classroom_id):
     return ClassroomTeacherAssignment.objects.filter(
         teacher_id=teacher.id,
         classroom_id=classroom_id,
+        classroom__school_id=teacher.school_id,
         is_active=True,
     ).exists()
 
