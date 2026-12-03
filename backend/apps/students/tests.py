@@ -79,6 +79,18 @@ class StudentApiTests(APITestCase):
         response = self.client.get(reverse("student-detail", kwargs={"pk": self.other_student.pk}))
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_staff_flag_does_not_give_teacher_cross_school_student_access(self):
+        self.teacher_user.is_staff = True
+        self.teacher_user.save(update_fields=["is_staff"])
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.get(self.list_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        # This teacher has no active classroom assignments. is_staff must not
+        # turn the request into an unrestricted platform-wide student query.
+        self.assertEqual(response.data["count"], 0)
+
     def test_teacher_can_filter_students_by_search(self):
         self.client.force_authenticate(self.teacher_user)
         response = self.client.get(self.list_url, {"search": "KEY-001"})
