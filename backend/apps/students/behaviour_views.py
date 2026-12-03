@@ -38,8 +38,9 @@ class BehaviourRecordViewSet(viewsets.ModelViewSet):
             "student", "student__user", "recorded_by", "school"
         )
         if role == UserRole.ADMIN:
-            if school is not None:
-                queryset = queryset.filter(school_id=school.id)
+            if school is None:
+                return queryset.none()
+            queryset = queryset.filter(school_id=school.id)
         elif role == UserRole.TEACHER:
             queryset = queryset.filter(
                 school_id=user.teacher_profile.school_id,
