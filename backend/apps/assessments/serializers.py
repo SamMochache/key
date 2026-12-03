@@ -61,12 +61,15 @@ class AssessmentSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         user = getattr(request, "user", None)
         role = get_user_role(user)
+        school = get_user_school(user)
 
         lesson = attrs.get("lesson_session", getattr(self.instance, "lesson_session", None))
         teacher = attrs.get("teacher", getattr(self.instance, "teacher", None))
 
         if role == UserRole.ADMIN and teacher is None:
             raise serializers.ValidationError({"teacher": "Select the teacher responsible for this assessment."})
+        if school is not None and teacher is not None and teacher.school_id != school.id:
+            raise serializers.ValidationError({"teacher": "You can only create assessments for teachers in your institution."})
 
         if role == UserRole.TEACHER:
             current_teacher = getattr(user, "teacher_profile", None)
@@ -120,6 +123,13 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
 
         assessment = attrs.get("assessment", getattr(self.instance, "assessment", None))
         enrollment = attrs.get("enrollment", getattr(self.instance, "enrollment", None))
+
+        school = get_user_school(user)
+        if school is not None and (
+            (assessment is not None and assessment.teacher.school_id != school.id)
+            or (enrollment is not None and enrollment.student.school_id != school.id)
+        ):
+            raise serializers.ValidationError("You can only manage submissions within your institution.")
 
         if assessment is not None and enrollment is not None:
             assessment_school_id = assessment.teacher.school_id
