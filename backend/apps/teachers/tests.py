@@ -1,13 +1,17 @@
 from datetime import date
+from types import SimpleNamespace
 
 from django.urls import reverse
+from django.test import SimpleTestCase
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.test import APITestCase
 
 from apps.identity.models import User
 from apps.schools.models import School
 from .models.department import Department
 from .models.teacher import Teacher
+from .serializers import TeacherSubjectSerializer
 
 
 class TeacherApiTests(APITestCase):
@@ -61,3 +65,29 @@ class TeacherApiTests(APITestCase):
         self.client.force_authenticate(self.teacher_user)
         response = self.client.post(self.list_url, {}, format="json")
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+
+class TeacherSubjectRelationshipTenantTests(SimpleTestCase):
+    def test_teacher_subject_cannot_mix_school_subject_and_classroom(self):
+        teacher = SimpleNamespace(
+            id="teacher-a",
+            school_id="school-a",
+            status="ACTIVE",
+            user=SimpleNamespace(is_active=True),
+        )
+        classroom = SimpleNamespace(
+            id="class-a",
+            school_id="school-a",
+            is_active=True,
+        )
+        subject = SimpleNamespace(
+            is_active=True,
+            curriculum=SimpleNamespace(school_id="school-b"),
+        )
+
+        with self.assertRaises(ValidationError):
+            TeacherSubjectSerializer().validate({
+                "teacher": teacher,
+                "classroom": classroom,
+                "subject": subject,
+            })
