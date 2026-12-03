@@ -99,6 +99,13 @@ class IdentityApiTests(APITestCase):
         self.assertNotIn("school_id", response.data)
         self.assertNotIn("platform_admin", response.data)
 
+    def test_staff_teacher_cannot_access_platform_control_plane(self):
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.get(reverse("platform-summary"))
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
     def test_inactive_school_admin_cannot_list_students_or_schools(self):
         self.client.force_authenticate(self.inactive_admin)
 
