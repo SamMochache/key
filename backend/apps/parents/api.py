@@ -26,8 +26,14 @@ class ParentManagementView(views.APIView):
         return role, get_user_school(request.user)
 
     def _teacher_parent_scope(self, request):
+        teacher = getattr(request.user, "teacher_profile", None)
+        if teacher is None:
+            return Parent.objects.none()
         return Parent.objects.filter(
-            student_relationships__student__enrollments__classroom__teacher_assignments__teacher=request.user.teacher_profile,
+            school_id=teacher.school_id,
+            student_relationships__student__school_id=teacher.school_id,
+            student_relationships__student__enrollments__classroom__school_id=teacher.school_id,
+            student_relationships__student__enrollments__classroom__teacher_assignments__teacher=teacher,
             student_relationships__student__enrollments__classroom__teacher_assignments__is_active=True,
             student_relationships__is_active=True,
         ).distinct()
@@ -53,6 +59,8 @@ class ParentManagementView(views.APIView):
             links = parent.student_relationships.filter(is_active=True).select_related("student__user")
             if role == UserRole.TEACHER:
                 links = links.filter(
+                    student__school_id=request.user.teacher_profile.school_id,
+                    student__enrollments__classroom__school_id=request.user.teacher_profile.school_id,
                     student__enrollments__classroom__teacher_assignments__teacher=request.user.teacher_profile,
                     student__enrollments__classroom__teacher_assignments__is_active=True,
                 ).distinct()
@@ -109,6 +117,7 @@ class ParentManagementView(views.APIView):
             return Response({"detail": "The selected student does not belong to the selected institution."}, status=404)
         if role == UserRole.TEACHER:
             if not student.enrollments.filter(
+                classroom__school_id=request.user.teacher_profile.school_id,
                 classroom__teacher_assignments__teacher=request.user.teacher_profile,
                 classroom__teacher_assignments__is_active=True,
             ).exists():
