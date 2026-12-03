@@ -1,4 +1,5 @@
 from datetime import date
+from types import SimpleNamespace
 
 from django.urls import reverse
 from rest_framework import status
@@ -9,6 +10,7 @@ from apps.teachers.models.department import Department
 from apps.teachers.models.teacher import Teacher
 from apps.lessons.views import is_admin as is_lesson_admin, is_platform_admin as is_lesson_platform_admin
 from apps.communication.views import is_platform_admin as is_communication_platform_admin
+from apps.academics.programme_views import ProgrammeAdminPermission
 
 from .models import User
 
@@ -118,6 +120,10 @@ class IdentityApiTests(APITestCase):
         self.assertFalse(is_lesson_platform_admin(self.teacher_user))
         self.assertFalse(is_communication_platform_admin(self.teacher_user))
         self.assertFalse(is_lesson_admin(self.teacher_user))
+
+    def test_staff_flagged_teacher_cannot_manage_programmes(self):
+        request = SimpleNamespace(user=self.teacher_user, method="POST")
+        self.assertFalse(ProgrammeAdminPermission().has_permission(request, None))
 
     def test_inactive_school_admin_is_not_a_platform_admin(self):
         self.client.force_authenticate(self.inactive_admin)
