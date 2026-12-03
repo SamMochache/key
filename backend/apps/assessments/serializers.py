@@ -149,6 +149,10 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"enrollment": "You can only use your own enrollment."})
             if assessment is not None and assessment.status != "PUBLISHED":
                 raise serializers.ValidationError({"assessment": "Only published assessments accept submissions."})
+            if assessment is not None and enrollment is not None:
+                assessment_classroom_id = assessment.lesson_session.timetable_entry.classroom_id
+                if enrollment.classroom_id != assessment_classroom_id:
+                    raise serializers.ValidationError({"assessment": "You can only submit work for assessments assigned to your enrolled classroom."})
 
         return attrs
 
