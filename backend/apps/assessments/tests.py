@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.assessments.evidence_api_views import EvidenceAccessPermission, EvidenceViewSet
 from apps.assessments.evidence_serializers import EvidenceSerializer
-from apps.assessments.serializers import CompetencyEvaluationSerializer
+from apps.assessments.serializers import AssessmentSubmissionSerializer, CompetencyEvaluationSerializer
 from apps.assessments.competency_api_views import CompetencyViewSet
 from apps.assessments.permissions import UserRole, teacher_can_access_classroom
 
@@ -89,6 +89,34 @@ class EvidenceRelationshipTenantTests(SimpleTestCase):
 
         with self.assertRaises(ValidationError):
             serializer.validate({"submission": submission, "description": "Evidence note"})
+
+
+class StudentSubmissionClassroomScopeTests(SimpleTestCase):
+    @patch("apps.assessments.serializers.get_user_school", return_value=SimpleNamespace(id="school-a"))
+    @patch("apps.assessments.serializers.get_user_role", return_value=UserRole.STUDENT)
+    def test_student_cannot_submit_assessment_for_another_classroom(
+        self, _get_role, _get_school
+    ):
+        student = SimpleNamespace(id="student-a")
+        user = SimpleNamespace(student_profile=student)
+        enrollment = SimpleNamespace(
+            student_id="student-a",
+            student=SimpleNamespace(school_id="school-a"),
+            classroom_id="class-b",
+        )
+        assessment = SimpleNamespace(
+            status="PUBLISHED",
+            teacher=SimpleNamespace(school_id="school-a"),
+            lesson_session=SimpleNamespace(
+                timetable_entry=SimpleNamespace(classroom_id="class-a")
+            ),
+        )
+        serializer = AssessmentSubmissionSerializer(
+            context={"request": SimpleNamespace(user=user)}
+        )
+
+        with self.assertRaises(ValidationError):
+            serializer.validate({"assessment": assessment, "enrollment": enrollment})
 
 
 class CompetencyEvaluationRelationshipTests(SimpleTestCase):
