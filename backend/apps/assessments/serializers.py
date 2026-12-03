@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework import serializers
 
 from .models import (
@@ -123,6 +124,9 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
 
         assessment = attrs.get("assessment", getattr(self.instance, "assessment", None))
         enrollment = attrs.get("enrollment", getattr(self.instance, "enrollment", None))
+
+        if attrs.get("submission_file") is not None and not settings.DEBUG and not getattr(settings, "MEDIA_STORAGE_CONFIGURED", False):
+            raise serializers.ValidationError({"submission_file": "File storage is not configured. Configure private object storage before uploading submissions."})
 
         school = get_user_school(user)
         if school is not None and (
