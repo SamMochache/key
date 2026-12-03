@@ -1,6 +1,7 @@
 from datetime import date
 from types import SimpleNamespace
 
+from django.test import SimpleTestCase
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -76,7 +77,7 @@ class PortfolioTenantIsolationTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
-class PortfolioItemRelationshipTenantTests(APITestCase):
+class PortfolioItemRelationshipTenantTests(SimpleTestCase):
     def test_portfolio_item_rejects_cross_school_assessment(self):
         portfolio = SimpleNamespace(
             student_id="student-a",
