@@ -8,6 +8,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
+from apps.assessments.permissions import UserRole, get_user_role, is_platform_admin
 from apps.timetables.models.timetable_entry import TimetableEntry
 from core.constants.lesson import LessonStatus
 from core.constants.timetable import TimetableStatus, WeekDay
@@ -29,14 +30,8 @@ def school_id_for(user):
     return None
 
 
-def is_platform_admin(user):
-    school_admin = getattr(user, "school_admin_profile", None)
-    return bool(user.is_superuser or (user.is_staff and not school_admin))
-
-
 def is_admin(user):
-    school_admin = getattr(user, "school_admin_profile", None)
-    return bool(is_platform_admin(user) or (school_admin is not None and school_admin.is_active))
+    return get_user_role(user) == UserRole.ADMIN
 
 
 def teacher_can_access_lesson(user, lesson):

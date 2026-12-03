@@ -120,10 +120,20 @@ class TeacherSubjectViewSet(viewsets.ModelViewSet):
             if school is not None:
                 queryset = queryset.filter(classroom__school_id=school.id)
         elif role == UserRole.TEACHER:
-            queryset = queryset.filter(teacher=user.teacher_profile)
-        elif role == UserRole.STUDENT:
+            teacher = getattr(user, "teacher_profile", None)
+            if teacher is None:
+                return queryset.none()
             queryset = queryset.filter(
-                classroom__enrollments__student=user.student_profile,
+                teacher=teacher,
+                classroom__school_id=teacher.school_id,
+            )
+        elif role == UserRole.STUDENT:
+            student = getattr(user, "student_profile", None)
+            if student is None:
+                return queryset.none()
+            queryset = queryset.filter(
+                classroom__school_id=student.school_id,
+                classroom__enrollments__student=student,
             ).distinct()
         else:
             return queryset.none()

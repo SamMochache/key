@@ -4,12 +4,26 @@ from rest_framework.exceptions import PermissionDenied
 
 from .evidence_serializers import EvidenceSerializer
 from .models import Evidence
-from .permissions import UserRole, get_user_role, get_user_school
+from .permissions import UserRole, get_user_role, get_user_school, is_platform_admin
+
+
+class EvidenceAccessPermission(permissions.BasePermission):
+    message = "You do not have permission to access assessment evidence."
+
+    def has_permission(self, request, view):
+        role = get_user_role(request.user)
+        if role == UserRole.STUDENT:
+            return request.method in permissions.SAFE_METHODS
+        if role == UserRole.TEACHER:
+            return True
+        if role == UserRole.ADMIN:
+            return True
+        return False
 
 
 class EvidenceViewSet(viewsets.ModelViewSet):
     serializer_class = EvidenceSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [EvidenceAccessPermission]
 
     def get_queryset(self):
         queryset = Evidence.objects.select_related(
@@ -21,7 +35,12 @@ class EvidenceViewSet(viewsets.ModelViewSet):
         )
         role = get_user_role(self.request.user)
         if role == UserRole.ADMIN:
-            return queryset
+            if is_platform_admin(self.request.user):
+                return queryset
+            school = get_user_school(self.request.user)
+            if school is None:
+                return queryset.none()
+            return queryset.filter(submission__enrollment__student__school=school)
 
         school = get_user_school(self.request.user)
         if school is None:
@@ -30,7 +49,12 @@ class EvidenceViewSet(viewsets.ModelViewSet):
         queryset = queryset.filter(submission__enrollment__student__school=school)
         if role == UserRole.STUDENT:
             return queryset.filter(submission__enrollment__student__user=self.request.user)
-        return queryset
+        if role == UserRole.TEACHER:
+            teacher = getattr(self.request.user, "teacher_profile", None)
+            if teacher is None:
+                return queryset.none()
+            return queryset.filter(submission__assessment__teacher_id=teacher.id)
+        return queryset.none()
 
     def perform_create(self, serializer):
         role = get_user_role(self.request.user)
@@ -58,3 +82,7 @@ class EvidenceViewSet(viewsets.ModelViewSet):
             return
         if role != UserRole.ADMIN:
             raise PermissionDenied("Only teachers and administrators can manage evidence.")
+        if not is_platform_admin(self.request.user):
+            school = get_user_school(self.request.user)
+            if school is None or instance.submission.enrollment.student.school_id != school.id:
+                raise PermissionDenied("You can only manage evidence from your institution.")

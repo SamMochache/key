@@ -1,6 +1,7 @@
 from django.db import transaction
 from rest_framework import serializers
 
+from apps.identity.roles import get_user_school, is_platform_admin
 from apps.teachers.models import Teacher
 from apps.schools.models import School
 
@@ -10,23 +11,13 @@ from .models import AcademicYear, CambridgeStage, Classroom, ClassroomTeacherAss
 def _request_user_school(serializer):
     request = serializer.context.get("request")
     user = getattr(request, "user", None)
-    school_admin_profile = getattr(user, "school_admin_profile", None)
-    if school_admin_profile is not None and school_admin_profile.is_active:
-        return school_admin_profile.school
-    teacher_profile = getattr(user, "teacher_profile", None)
-    if teacher_profile is not None:
-        return teacher_profile.school
-    student_profile = getattr(user, "student_profile", None)
-    if student_profile is not None:
-        return student_profile.school
-    return None
+    return get_user_school(user)
 
 
 def _is_platform_admin(serializer):
     request = serializer.context.get("request")
     user = getattr(request, "user", None)
-    school_admin_profile = getattr(user, "school_admin_profile", None)
-    return bool(user and (user.is_superuser or (user.is_staff and not school_admin_profile)))
+    return is_platform_admin(user)
 
 
 class AcademicYearSerializer(serializers.ModelSerializer):

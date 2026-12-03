@@ -137,6 +137,8 @@ class TeacherSubjectSerializer(serializers.ModelSerializer):
 
         if teacher and classroom and teacher.school_id != classroom.school_id:
             raise serializers.ValidationError({"teacher": "The teacher must belong to the classroom's institution."})
+        if subject and classroom and subject.curriculum.school_id != classroom.school_id:
+            raise serializers.ValidationError({"subject": "The subject must belong to the classroom's institution."})
         if teacher and teacher.status != "ACTIVE":
             raise serializers.ValidationError({"teacher": "Only active teachers can receive subject assignments."})
         if teacher and not teacher.user.is_active:

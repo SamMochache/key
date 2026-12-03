@@ -57,8 +57,12 @@ class PortfolioEvidenceReportView(views.APIView):
         if classroom is not None:
             enrollments = enrollments.filter(classroom=classroom)
         if role == UserRole.TEACHER:
+            teacher = getattr(request.user, "teacher_profile", None)
+            if teacher is None:
+                raise PermissionDenied("Teacher profile not found.")
             enrollments = enrollments.filter(
-                classroom__teacher_assignments__teacher=request.user.teacher_profile,
+                classroom__teacher_assignments__teacher=teacher,
+                classroom__school_id=teacher.school_id,
                 classroom__teacher_assignments__is_active=True,
             )
         if year_id:

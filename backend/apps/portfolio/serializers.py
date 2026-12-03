@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework import serializers
 
 from .models import Artifact, Portfolio, PortfolioItem
@@ -5,6 +6,11 @@ from .models import Artifact, Portfolio, PortfolioItem
 
 class ArtifactSerializer(serializers.ModelSerializer):
     file_url = serializers.SerializerMethodField()
+
+    def validate_file(self, value):
+        if value is not None and not settings.DEBUG and not getattr(settings, "MEDIA_STORAGE_CONFIGURED", False):
+            raise serializers.ValidationError("File storage is not configured. Configure private object storage before uploading portfolio artifacts.")
+        return value
 
     def get_file_url(self, obj):
         if not obj.file:
@@ -40,8 +46,13 @@ class PortfolioItemSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"portfolio": "A portfolio is required."})
         submission = attrs.get("assessment_submission", getattr(self.instance, "assessment_submission", None))
         lesson = attrs.get("lesson_session", getattr(self.instance, "lesson_session", None))
+        student_school_id = portfolio.student.school_id
         if submission and submission.enrollment.student_id != portfolio.student_id:
             raise serializers.ValidationError({"assessment_submission": "The submission must belong to this student."})
+        if submission and submission.assessment.teacher.school_id != student_school_id:
+            raise serializers.ValidationError({"assessment_submission": "The assessment and portfolio learner must belong to the same institution."})
+        if lesson and lesson.timetable_entry.classroom.school_id != student_school_id:
+            raise serializers.ValidationError({"lesson_session": "The lesson and portfolio learner must belong to the same institution."})
         if lesson and not lesson.timetable_entry.classroom.enrollments.filter(student_id=portfolio.student_id).exists():
             raise serializers.ValidationError({"lesson_session": "The lesson must belong to this student's class."})
         return attrs

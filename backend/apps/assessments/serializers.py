@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework import serializers
 
 from .models import (
@@ -61,12 +62,15 @@ class AssessmentSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         user = getattr(request, "user", None)
         role = get_user_role(user)
+        school = get_user_school(user)
 
         lesson = attrs.get("lesson_session", getattr(self.instance, "lesson_session", None))
         teacher = attrs.get("teacher", getattr(self.instance, "teacher", None))
 
         if role == UserRole.ADMIN and teacher is None:
             raise serializers.ValidationError({"teacher": "Select the teacher responsible for this assessment."})
+        if school is not None and teacher is not None and teacher.school_id != school.id:
+            raise serializers.ValidationError({"teacher": "You can only create assessments for teachers in your institution."})
 
         if role == UserRole.TEACHER:
             current_teacher = getattr(user, "teacher_profile", None)
@@ -121,6 +125,16 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
         assessment = attrs.get("assessment", getattr(self.instance, "assessment", None))
         enrollment = attrs.get("enrollment", getattr(self.instance, "enrollment", None))
 
+        if attrs.get("submission_file") is not None and not settings.DEBUG and not getattr(settings, "MEDIA_STORAGE_CONFIGURED", False):
+            raise serializers.ValidationError({"submission_file": "File storage is not configured. Configure private object storage before uploading submissions."})
+
+        school = get_user_school(user)
+        if school is not None and (
+            (assessment is not None and assessment.teacher.school_id != school.id)
+            or (enrollment is not None and enrollment.student.school_id != school.id)
+        ):
+            raise serializers.ValidationError("You can only manage submissions within your institution.")
+
         if assessment is not None and enrollment is not None:
             assessment_school_id = assessment.teacher.school_id
             enrollment_school_id = enrollment.student.school_id
@@ -135,6 +149,10 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"enrollment": "You can only use your own enrollment."})
             if assessment is not None and assessment.status != "PUBLISHED":
                 raise serializers.ValidationError({"assessment": "Only published assessments accept submissions."})
+            if assessment is not None and enrollment is not None:
+                assessment_classroom_id = assessment.lesson_session.timetable_entry.classroom_id
+                if enrollment.classroom_id != assessment_classroom_id:
+                    raise serializers.ValidationError({"assessment": "You can only submit work for assessments assigned to your enrolled classroom."})
 
         return attrs
 
@@ -193,12 +211,17 @@ class CompetencyEvaluationSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         user = getattr(request, "user", None)
         school = get_user_school(user)
-        if school is not None and evaluation is not None and evaluation.submission.enrollment.student.school_id != school.id:
-            raise serializers.ValidationError("You cannot evaluate a submission from another institution.")
+        competency = attrs.get("competency", getattr(self.instance, "competency", None))
+        if evaluation is not None:
+            student_school_id = evaluation.submission.enrollment.student.school_id
+            if school is not None and student_school_id != school.id:
+                raise serializers.ValidationError("You cannot evaluate a submission from another institution.")
+            if competency is not None and competency.school_id != student_school_id:
+                raise serializers.ValidationError({"competency": "The competency must belong to the learner's institution."})
         return attrs
 
     class Meta:
-        model = CompetencyEvaluation
+        model = CompetencyEvaluation:
         fields = ["id", "evaluation", "competency", "competency_name", "level", "teacher_comment", "created_at", "updated_at"]
         read_only_fields = ["created_at", "updated_at"]
 

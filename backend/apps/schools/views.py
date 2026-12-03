@@ -4,6 +4,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.identity.roles import get_user_school, is_platform_admin
 from apps.platform_admin.models import AuditLog, PlatformSetting
 
 from .models import School
@@ -24,17 +25,12 @@ class SchoolViewSet(viewsets.ModelViewSet):
         )
         user = self.request.user
 
-        admin_profile = getattr(user, "school_admin_profile", None)
-        if admin_profile is not None and admin_profile.is_active:
-            return queryset.filter(pk=admin_profile.school_id)
-
-        if user.is_staff or user.is_superuser:
+        if is_platform_admin(user):
             return queryset
 
-        for relation in ("teacher_profile", "student_profile", "parent_profile"):
-            profile = getattr(user, relation, None)
-            if profile is not None:
-                return queryset.filter(pk=profile.school_id)
+        school = get_user_school(user)
+        if school is not None:
+            return queryset.filter(pk=school.id)
         return queryset.none()
 
     @transaction.atomic
@@ -89,27 +85,21 @@ class SchoolViewSet(viewsets.ModelViewSet):
     def me(self, request):
         """Return the authenticated user's own institution."""
         user = request.user
-        admin_profile = getattr(user, "school_admin_profile", None)
-        if admin_profile is not None and admin_profile.is_active:
-            school = self.get_queryset().get(pk=admin_profile.school_id)
-            return Response(self.get_serializer(school).data)
-
-        if user.is_staff or user.is_superuser:
+        if is_platform_admin(user):
             return Response(
                 {"detail": "Platform administrators do not have a single institution context."},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        for relation in ("teacher_profile", "student_profile", "parent_profile"):
-            profile = getattr(user, relation, None)
-            if profile is not None:
-                school = self.get_queryset().get(pk=profile.school_id)
-                return Response(self.get_serializer(school).data)
+        school_context = get_user_school(user)
+        if school_context is None:
+            return Response(
+                {"detail": "Your account is not associated with an institution."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
-        return Response(
-            {"detail": "Your account is not associated with an institution."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
+        school = self.get_queryset().get(pk=school_context.id)
+        return Response(self.get_serializer(school).data)
 
 
 def _platform_setting(key, fallback):

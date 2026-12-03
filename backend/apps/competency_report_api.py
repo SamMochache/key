@@ -68,6 +68,7 @@ class CompetencyOutcomesReportView(views.APIView):
                 raise PermissionDenied("Teacher profile not found.")
             enrollments = enrollments.filter(
                 classroom__teacher_assignments__teacher_id=teacher.id,
+                classroom__school_id=teacher.school_id,
                 classroom__teacher_assignments__is_active=True,
             ).distinct()
         if classroom is not None:

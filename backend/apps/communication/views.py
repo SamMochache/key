@@ -7,7 +7,7 @@ from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.assessments.permissions import UserRole, get_user_role, get_user_school
+from apps.assessments.permissions import UserRole, get_user_role, get_user_school, is_platform_admin
 from apps.schools.models import School
 from apps.notifications.services import notify
 from apps.notifications.models import Notification
@@ -16,11 +16,6 @@ from .models import CommunicationMessage
 from .serializers import CommunicationContactSerializer, CommunicationMessageSerializer
 
 User = get_user_model()
-
-
-def is_platform_admin(user):
-    """Platform staff can explicitly select an institution; school admins cannot."""
-    return bool(user.is_superuser or (user.is_staff and getattr(user, "school_admin_profile", None) is None))
 
 
 def user_school(user):

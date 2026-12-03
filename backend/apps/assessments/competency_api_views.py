@@ -2,7 +2,7 @@ from rest_framework import permissions, serializers, viewsets
 from rest_framework.exceptions import PermissionDenied
 
 from .models import Competency
-from .permissions import UserRole, get_user_role, get_user_school
+from .permissions import UserRole, get_user_role, get_user_school, is_platform_admin
 
 
 class CompetencyReadSerializer(serializers.ModelSerializer):
@@ -17,7 +17,7 @@ class CompetencyViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         role = get_user_role(self.request.user)
-        if role == UserRole.ADMIN:
+        if role == UserRole.ADMIN and is_platform_admin(self.request.user):
             return Competency.objects.all()
         school = get_user_school(self.request.user)
         if school is None:

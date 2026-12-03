@@ -1,7 +1,10 @@
 from datetime import date
+from types import SimpleNamespace
 
+from django.test import SimpleTestCase
 from django.urls import reverse
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.test import APITestCase
 
 from apps.identity.models import User
@@ -9,6 +12,7 @@ from apps.schools.models import School, SchoolAdministrator
 from apps.students.models import Student
 
 from .models import Portfolio
+from .serializers import PortfolioItemSerializer
 
 
 class PortfolioTenantIsolationTests(APITestCase):
@@ -71,3 +75,22 @@ class PortfolioTenantIsolationTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+
+class PortfolioItemRelationshipTenantTests(SimpleTestCase):
+    def test_portfolio_item_rejects_cross_school_assessment(self):
+        portfolio = SimpleNamespace(
+            student_id="student-a",
+            student=SimpleNamespace(school_id="school-a"),
+        )
+        submission = SimpleNamespace(
+            enrollment=SimpleNamespace(student_id="student-a"),
+            assessment=SimpleNamespace(teacher=SimpleNamespace(school_id="school-b")),
+        )
+        serializer = PortfolioItemSerializer()
+
+        with self.assertRaises(ValidationError):
+            serializer.validate({
+                "portfolio": portfolio,
+                "assessment_submission": submission,
+            })
