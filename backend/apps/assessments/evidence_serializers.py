@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework import serializers
 
 from .models import Evidence
@@ -36,6 +37,9 @@ class EvidenceSerializer(serializers.ModelSerializer):
         role = get_user_role(user)
         submission = attrs.get("submission", getattr(self.instance, "submission", None))
         competency = attrs.get("competency", getattr(self.instance, "competency", None))
+
+        if attrs.get("file") is not None and not settings.DEBUG and not getattr(settings, "MEDIA_STORAGE_CONFIGURED", False):
+            raise serializers.ValidationError({"file": "File storage is not configured. Configure private object storage before uploading evidence."})
 
         if submission is None:
             return attrs
