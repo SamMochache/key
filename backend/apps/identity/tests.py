@@ -1,6 +1,12 @@
+from datetime import date
+
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
+
+from apps.schools.models import School, SchoolAdministrator
+from apps.teachers.models.department import Department
+from apps.teachers.models.teacher import Teacher
 
 from .models import User
 
@@ -20,6 +26,36 @@ class IdentityApiTests(APITestCase):
             first_name="System",
             last_name="Admin",
         )
+        self.school = School.objects.create(name="Role Test School", short_name="ROLE", city="Nairobi")
+        self.teacher_user = User.objects.create_user(
+            email="teacher@example.com",
+            password=self.password,
+            first_name="Staff",
+            last_name="Teacher",
+        )
+        department = Department.objects.create(school=self.school, name="Primary", code="PRI")
+        Teacher.objects.create(
+            user=self.teacher_user,
+            school=self.school,
+            employee_number="T-ROLE-001",
+            employment_type="FULL_TIME",
+            employment_date=date(2025, 1, 1),
+            department=department,
+        )
+        self.teacher_user.is_staff = True
+        self.teacher_user.save(update_fields=["is_staff"])
+        self.inactive_admin = User.objects.create_user(
+            email="inactive-admin@example.com",
+            password=self.password,
+            first_name="Inactive",
+            last_name="Administrator",
+        )
+        SchoolAdministrator.objects.create(
+            user=self.inactive_admin,
+            school=self.school,
+            is_active=False,
+        )
+        self.inactive_admin.refresh_from_db()
 
     def test_current_user_requires_authentication(self):
         response = self.client.get(reverse("current-user"))
@@ -42,6 +78,51 @@ class IdentityApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["role"], "admin")
+    
+    def test_staff_flag_does_not_override_teacher_role(self):
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.get(reverse("current-user"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["role"], "teacher")
+        self.assertEqual(response.data["school_id"], str(self.school.id))
+        self.assertNotIn("platform_admin", response.data)
+
+    def test_inactive_school_admin_is_not_a_platform_admin(self):
+        self.client.force_authenticate(self.inactive_admin)
+
+        response = self.client.get(reverse("current-user"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["role"], "user")
+        self.assertNotIn("school_id", response.data)
+        self.assertNotIn("platform_admin", response.data)
+
+    def test_inactive_school_admin_cannot_list_students_or_schools(self):
+        self.client.force_authenticate(self.inactive_admin)
+
+        students = self.client.get(reverse("student-list"))
+        schools = self.client.get(reverse("school-list"))
+
+        self.assertEqual(students.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(schools.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_staff_without_institution_profile_remains_platform_admin(self):
+        platform_staff = User.objects.create_user(
+            email="platform-staff@example.com",
+            password=self.password,
+            first_name="Platform",
+            last_name="Staff",
+            is_staff=True,
+        )
+        self.client.force_authenticate(platform_staff)
+
+        response = self.client.get(reverse("current-user"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["role"], "admin")
+        self.assertTrue(response.data["platform_admin"])
 
     def test_token_endpoint_accepts_email_and_password(self):
         response = self.client.post(
