@@ -8,6 +8,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.assessments.evidence_api_views import EvidenceAccessPermission, EvidenceViewSet
 from apps.assessments.evidence_serializers import EvidenceSerializer
+from apps.assessments.competency_api_views import CompetencyViewSet
 from apps.assessments.permissions import UserRole
 
 
@@ -87,3 +88,39 @@ class EvidenceRelationshipTenantTests(SimpleTestCase):
 
         with self.assertRaises(ValidationError):
             serializer.validate({"submission": submission, "description": "Evidence note"})
+
+
+class CompetencyTenantQuerysetTests(SimpleTestCase):
+    @patch("apps.assessments.competency_api_views.get_user_school")
+    @patch("apps.assessments.competency_api_views.is_platform_admin", return_value=False)
+    @patch("apps.assessments.competency_api_views.get_user_role", return_value=UserRole.ADMIN)
+    @patch("apps.assessments.competency_api_views.Competency.objects")
+    def test_school_admin_competencies_are_school_scoped(
+        self, manager, _get_role, _is_platform_admin, get_user_school
+    ):
+        school = SimpleNamespace(id="school-a")
+        get_user_school.return_value = school
+        queryset = MagicMock()
+        manager.filter.return_value = queryset
+        view = CompetencyViewSet()
+        view.request = SimpleNamespace(user=object())
+
+        view.get_queryset()
+
+        manager.filter.assert_called_once_with(school=school, is_active=True)
+
+    @patch("apps.assessments.competency_api_views.is_platform_admin", return_value=True)
+    @patch("apps.assessments.competency_api_views.get_user_role", return_value=UserRole.ADMIN)
+    @patch("apps.assessments.competency_api_views.Competency.objects")
+    def test_platform_admin_can_view_competencies_across_schools(
+        self, manager, _get_role, _is_platform_admin
+    ):
+        queryset = MagicMock()
+        manager.all.return_value = queryset
+        view = CompetencyViewSet()
+        view.request = SimpleNamespace(user=object())
+
+        result = view.get_queryset()
+
+        self.assertIs(result, queryset)
+        manager.all.assert_called_once()
