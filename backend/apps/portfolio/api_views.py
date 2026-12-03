@@ -151,10 +151,11 @@ class ArtifactViewSet(PortfolioAccessMixin, viewsets.ModelViewSet):
         return item
 
     def perform_create(self, serializer):
-        self._check_item(self.request.data.get("portfolio_item"))
+        item = serializer.validated_data["portfolio_item"]
+        self._check_item(item.id)
         serializer.save()
 
     def perform_update(self, serializer):
-        item = serializer.instance.portfolio_item
+        item = serializer.validated_data.get("portfolio_item", serializer.instance.portfolio_item)
         self._check_item(item.id)
         serializer.save()
