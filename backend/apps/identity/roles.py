@@ -56,7 +56,10 @@ def get_user_role(user):
     if school_admin is not None and school_admin.is_active:
         return UserRole.ADMIN
 
-    # Profile-linked roles take precedence over Django's is_staff flag.
+    if is_platform_admin(user):
+        return UserRole.ADMIN
+
+    # Institution-linked roles take precedence over the ordinary staff flag.
     if _profile(user, "teacher_profile") is not None:
         return UserRole.TEACHER
     if _profile(user, "parent_profile") is not None:
@@ -64,15 +67,15 @@ def get_user_role(user):
     if _profile(user, "student_profile") is not None:
         return UserRole.STUDENT
 
-    if is_platform_admin(user):
-        return UserRole.ADMIN
-
     # Includes inactive school administrators and unassociated non-staff users.
     return UserRole.USER
 
 
 def get_user_school(user):
     """Return the institution context for an institution-linked user."""
+    if is_platform_admin(user):
+        return None
+
     school_admin = _profile(user, "school_admin_profile")
     if school_admin is not None and school_admin.is_active:
         return school_admin.school
