@@ -207,12 +207,17 @@ class CompetencyEvaluationSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         user = getattr(request, "user", None)
         school = get_user_school(user)
-        if school is not None and evaluation is not None and evaluation.submission.enrollment.student.school_id != school.id:
-            raise serializers.ValidationError("You cannot evaluate a submission from another institution.")
+        competency = attrs.get("competency", getattr(self.instance, "competency", None))
+        if evaluation is not None:
+            student_school_id = evaluation.submission.enrollment.student.school_id
+            if school is not None and student_school_id != school.id:
+                raise serializers.ValidationError("You cannot evaluate a submission from another institution.")
+            if competency is not None and competency.school_id != student_school_id:
+                raise serializers.ValidationError({"competency": "The competency must belong to the learner's institution."})
         return attrs
 
     class Meta:
-        model = CompetencyEvaluation
+        model = CompetencyEvaluation:
         fields = ["id", "evaluation", "competency", "competency_name", "level", "teacher_comment", "created_at", "updated_at"]
         read_only_fields = ["created_at", "updated_at"]
 
