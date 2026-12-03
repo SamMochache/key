@@ -9,7 +9,7 @@ import { createBehaviourRecord, deleteBehaviourRecord, listBehaviourRecords, upd
 const inputClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-brand-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
 const today = () => { const date = new Date(); const year = date.getFullYear(); const month = String(date.getMonth() + 1).padStart(2, '0'); const day = String(date.getDate()).padStart(2, '0'); return `${year}-${month}-${day}`; };
 
-export function StudentBehaviourPanel({ studentId, role }: { studentId: string; role: string }) {
+export function StudentBehaviourPanel({ studentId, role, currentUserId }: { studentId: string; role: string; currentUserId: string }) {
   const [records, setRecords] = useState<ApiBehaviourRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -68,7 +68,7 @@ export function StudentBehaviourPanel({ studentId, role }: { studentId: string; 
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{record.description}</p>
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500"><span>{record.occurred_on}</span><span>{record.category.replaceAll('_',' ')}</span>{record.record_type === 'CONCERN' && <span>Severity: {record.severity.toLowerCase()}</span>}<span>Recorded by {record.recorded_by_name}</span></div>
         {record.action_taken && <p className="mt-3 text-sm text-slate-600 dark:text-slate-300"><strong>Action taken:</strong> {record.action_taken}</p>}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800"><span className="text-xs text-slate-500">Follow-up: {record.follow_up_status.replaceAll('_',' ').toLowerCase()}{record.follow_up_date ? ` · ${record.follow_up_date}` : ''}</span><div className="flex gap-2">{record.follow_up_status !== 'RESOLVED' && <Button className="px-3 py-1.5 text-xs" variant="secondary" onClick={() => resolve(record)}><CheckCircle2Icon className="h-3.5 w-3.5" />Mark resolved</Button>}{role === 'admin' && <Button className="px-3 py-1.5 text-xs" variant="ghost" onClick={() => remove(record)}>Remove</Button>}</div></div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800"><span className="text-xs text-slate-500">Follow-up: {record.follow_up_status.replaceAll('_',' ').toLowerCase()}{record.follow_up_date ? ` · ${record.follow_up_date}` : ''}</span><div className="flex gap-2">{record.follow_up_status !== 'RESOLVED' && (role === 'admin' || record.recorded_by === currentUserId) && <Button className="px-3 py-1.5 text-xs" variant="secondary" onClick={() => resolve(record)}><CheckCircle2Icon className="h-3.5 w-3.5" />Mark resolved</Button>}{(role === 'admin' || record.recorded_by === currentUserId) && <Button className="px-3 py-1.5 text-xs" variant="ghost" onClick={() => remove(record)}>Remove</Button>}</div></div>
       </article>)}</div>}
     </div>
   </Card>;
