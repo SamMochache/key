@@ -45,6 +45,12 @@ class EvidenceSerializer(serializers.ModelSerializer):
             return attrs
 
         school_id = submission.enrollment.student.school_id
+        assessment_school_id = submission.assessment.teacher.school_id
+        if assessment_school_id != school_id:
+            raise serializers.ValidationError(
+                "The assessment and learner must belong to the same institution."
+            )
+
         school = get_user_school(user)
         if school is not None and school_id != school.id:
             raise serializers.ValidationError(
