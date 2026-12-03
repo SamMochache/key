@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from apps.assessments.permissions import get_user_school
 
-from .models import BehaviourRecord, Student
+from .models import BehaviourRecord
 
 
 class BehaviourRecordSerializer(serializers.ModelSerializer):
