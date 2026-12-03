@@ -94,6 +94,7 @@ class PublishedAINarrativeReportView(views.APIView):
                 student__enrollments__academic_year_id=F("academic_year_id"),
                 student__enrollments__term_id=F("term_id"),
                 student__enrollments__classroom__teacher_assignments__teacher_id=teacher.id,
+                student__enrollments__classroom__school_id=teacher.school_id,
                 student__enrollments__classroom__teacher_assignments__is_active=True,
             ).distinct()
 
@@ -143,6 +144,7 @@ def _published_report_for_user(request, report_id):
                 academic_year_id=report.academic_year_id,
                 term_id=report.term_id,
                 classroom__teacher_assignments__teacher_id=teacher.id,
+                classroom__school_id=teacher.school_id,
                 classroom__teacher_assignments__is_active=True,
             ).exists():
                 raise PermissionDenied("You are not assigned to this learner's classroom for the report period.")
