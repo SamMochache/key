@@ -21,6 +21,8 @@ class BehaviourRecordSerializer(serializers.ModelSerializer):
 
     def validate_student(self, student):
         request = self.context["request"]
+        if self.instance is not None and student.pk != self.instance.student_id:
+            raise serializers.ValidationError('A behaviour record cannot be reassigned to another learner.')
         school = get_user_school(request.user)
         if school is None or student.school_id != school.id:
             raise serializers.ValidationError("Select a learner from your institution.")
