@@ -118,10 +118,8 @@ These models have no direct school FK in the reviewed source. Their school scope
 | `RubricCriterion` | `rubric_criteria` | `rubric → assessment → lesson/teacher school`. |
 | `CriterionScore` | `criterion_scores` | Evaluation's submission and criterion's rubric/assessment must resolve to the same school. |
 | `ParentStudentRelationship` | `parent_student_relationships` | Parent.school must equal Student.school; also enforce active relationship and per-parent permissions at application level. |
-| `StudentGuardian` | `student_guardians` | Student ownership plus guardian identity; guardian's institution affiliation must be established through the supported parent/guardian model. |
 | `MedicalRecord` | `medical_records` | `student.school_id`; highly sensitive student information, requiring strict role/need-to-know controls in addition to RLS. |
 | `StudentDocument` | `student_documents` | `student.school_id`; uploader/verifier user IDs do not replace student ownership. |
-| `EmergencyContact` | `emergency_contacts` | `student.school_id`; optional guardian relationship must be consistent. |
 
 ### 5.4 Global and platform-control data
 
@@ -137,8 +135,9 @@ These models have no direct school FK in the reviewed source. Their school scope
 2. **Global curriculum support is intentional.** Do not write a simplistic `school_id = current_setting('app.school_id')` policy for `curricula` and `subjects`; shared catalogue visibility and write permissions need separate treatment.
 3. **User identity is not tenant identity.** A `users` row can be linked to a school-specific profile. Do not grant broad access to `users` merely because one profile is tenant-scoped.
 4. **Guardian models need reconciliation.** The reviewed `Guardian` model imports `User` from `apps.accounts.models`, while the main identity model shown in the reviewed source is `apps.identity.models.User`. Confirm whether this is a compatibility alias, legacy model, or import defect before designing guardian RLS. The `Guardian` model itself has no school FK.
-5. **Highly sensitive records need additional controls.** Medical records, student documents, assessment evidence, submissions, and AI report-generation payloads need explicit role and user relationship restrictions, not merely school-wide visibility.
-6. **File storage is outside PostgreSQL RLS.** RLS on metadata does not secure object-store URLs or previously uploaded files. Private object storage, authorization on download, and object-key tenant scoping require a separate control review.
+5. **Unregistered student model source files must not be mistaken for active tables.** Guardian, StudentGuardian, and EmergencyContact source classes are not imported by students/models/__init__.py and are absent from the inspected students initial migration. They are excluded from the active-table policy inventory until model registration, migrations, and intended product behavior are confirmed. Guardian also imports User from apps.accounts.models, while the configured user model is apps.identity.User and no apps/accounts package appears in the reviewed repository tree. This may be dormant legacy code, but it must be resolved before those classes are activated.
+6. **Highly sensitive records need additional controls.** Medical records, student documents, assessment evidence, submissions, and AI report-generation payloads need explicit role and user relationship restrictions, not merely school-wide visibility.
+7. **File storage is outside PostgreSQL RLS.** RLS on metadata does not secure object-store URLs or previously uploaded files. Private object storage, authorization on download, and object-key tenant scoping require a separate control review.
 
 ### 5.6 Remaining inventory work
 
@@ -146,6 +145,7 @@ All non-empty Django model modules listed under `backend/apps/*/models.py` and `
 
 Still to inspect and verify before implementation:
 
+- Reconcile the installed app registry with the migration graph and inspect whether any dormant/unregistered model source files are intended to become active.
 - Every explicit and implicit many-to-many through table, including any generated Django intermediary table.
 - Models whose table name is implicit; confirm actual names using Django model metadata and the deployed migration state.
 - Abstract base classes, shared ID/timestamp fields, custom managers, proxy models, unmanaged models, and any raw-SQL-created tables.
