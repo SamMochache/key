@@ -14,6 +14,7 @@ from core.constants.assessment import SubmissionStatus
 from .models import (
     Assessment,
     AssessmentEvaluation,
+    AssessmentQuestion,
     AssessmentSubmission,
     CompetencyEvaluation,
     CriterionScore,
@@ -22,6 +23,7 @@ from .models import (
 )
 from .permissions import (
     AssessmentAccessPermission,
+    AssessmentQuestionAccessPermission,
     EvaluationAccessPermission,
     SubmissionAccessPermission,
     TeacherOrAdmin,
@@ -31,6 +33,7 @@ from .permissions import (
 )
 from .serializers import (
     AssessmentEvaluationSerializer,
+    AssessmentQuestionSerializer,
     AssessmentSerializer,
     AssessmentSubmissionSerializer,
     CompetencyEvaluationSerializer,
@@ -108,6 +111,36 @@ class AssessmentViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
         ):
             raise PermissionDenied("You are not assigned to this lesson through an active teacher-subject assignment.")
         serializer.save(teacher=teacher)
+
+
+
+class AssessmentQuestionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
+    serializer_class = AssessmentQuestionSerializer
+    permission_classes = [AssessmentQuestionAccessPermission]
+
+    def get_queryset(self):
+        queryset = AssessmentQuestion.objects.select_related("assessment__teacher__school")
+        role = get_user_role(self.request.user)
+        if role == UserRole.STUDENT:
+            try:
+                student = self.request.user.student_profile
+            except ObjectDoesNotExist as exc:
+                raise PermissionDenied("Student profile not found.") from exc
+            queryset = queryset.filter(
+                assessment__status="PUBLISHED",
+                assessment__lesson_session__timetable_entry__classroom__enrollments__student=student,
+            ).distinct()
+        else:
+            queryset = self.filter_school(queryset, "assessment__teacher__school")
+            if role == UserRole.TEACHER:
+                teacher = getattr(self.request.user, "teacher_profile", None)
+                if teacher is None:
+                    raise PermissionDenied("Teacher profile not found.")
+                queryset = queryset.filter(assessment__teacher_id=teacher.id)
+        assessment_id = self.request.query_params.get("assessment")
+        if assessment_id:
+            queryset = queryset.filter(assessment_id=assessment_id)
+        return queryset
 
 
 class AssessmentSubmissionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
