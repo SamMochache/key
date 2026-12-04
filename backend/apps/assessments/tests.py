@@ -268,6 +268,7 @@ class MultipleChoiceQuestionSerializerTests(SimpleTestCase):
         assessment = SimpleNamespace(
             id="assessment-a",
             assessment_type="QUIZ",
+            status="DRAFT",
             teacher=SimpleNamespace(school_id="school-a"),
             teacher_id="teacher-a",
         )
