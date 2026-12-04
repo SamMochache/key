@@ -2,8 +2,13 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import permissions, status
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from apps.platform_admin.audit import record_audit_event
 
 from .roles import get_user_role, get_user_school, is_platform_admin
 
@@ -91,3 +96,33 @@ class ChangePasswordView(APIView):
         request.user.save(update_fields=["password"])
         update_session_auth_hash(request, request.user)
         return Response({"detail": "Password changed successfully."})
+
+
+
+class AuditedTokenObtainPairSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        request = self.context.get("request")
+        try:
+            data = super().validate(attrs)
+        except AuthenticationFailed:
+            record_audit_event(
+                action="AUTH_LOGIN_FAILED",
+                resource_type="authentication",
+                metadata={"outcome": "failure", "reason_code": "invalid_credentials"},
+                request=request,
+            )
+            raise
+
+        record_audit_event(
+            actor=self.user,
+            action="AUTH_LOGIN_SUCCESS",
+            resource_type="authentication",
+            resource_id=str(self.user.id),
+            metadata={"outcome": "success"},
+            request=request,
+        )
+        return data
+
+
+class AuditedTokenObtainPairView(TokenObtainPairView):
+    serializer_class = AuditedTokenObtainPairSerializer
