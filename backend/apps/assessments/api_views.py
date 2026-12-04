@@ -36,6 +36,7 @@ from .permissions import (
 from .serializers import (
     AssessmentEvaluationSerializer,
     AssessmentQuestionSerializer,
+    AssessmentQuestionStudentSerializer,
     AssessmentSerializer,
     AssessmentSubmissionSerializer,
     CompetencyEvaluationSerializer,
@@ -119,6 +120,11 @@ class AssessmentViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
 class AssessmentQuestionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
     serializer_class = AssessmentQuestionSerializer
     permission_classes = [AssessmentQuestionAccessPermission]
+
+    def get_serializer_class(self):
+        if get_user_role(self.request.user) == UserRole.STUDENT:
+            return AssessmentQuestionStudentSerializer
+        return AssessmentQuestionSerializer
 
     def get_queryset(self):
         queryset = AssessmentQuestion.objects.select_related("assessment__teacher__school")
