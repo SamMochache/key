@@ -127,7 +127,7 @@ export function Assessments() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (!form.lesson || !form.title.trim()) return;
-    if (form.type === 'QUIZ' && !quizQuestions.some((question) => question.prompt.trim() && question.options.every((option) => option.trim()))) {
+    if (form.type === 'QUIZ' && (!quizQuestions.length || quizQuestions.some((question) => !question.prompt.trim() || question.options.some((option) => !option.trim()) || !Number.isFinite(Number(question.points)) || Number(question.points) <= 0))) {
       setError(language === 'ko' ? '퀴즈 질문과 네 개의 선택지를 입력해 주세요.' : 'Add at least one quiz question and complete all four options before creating the assessment.');
       return;
     }
@@ -139,7 +139,7 @@ export function Assessments() {
         description: form.description.trim(),
         assessment_type: form.type,
         due_date: form.dueDate || null,
-        maximum_score: form.maximumScore ? Number(form.maximumScore) : null,
+        maximum_score: form.type === 'QUIZ' ? quizQuestions.reduce((total, question) => total + Number(question.points || 0), 0) : (form.maximumScore ? Number(form.maximumScore) : null),
         allow_resubmission: form.allowResubmission,
       };
       if (isAdmin) payload.teacher = form.teacher;
@@ -158,8 +158,8 @@ export function Assessments() {
 
       try {
         if (form.type === 'QUIZ') {
-          const validQuestions = quizQuestions.filter((question) => question.prompt.trim() && question.options.every((option) => option.trim()));
-          if (!validQuestions.length) throw new Error(language === 'ko' ? '질문과 네 개의 선택지를 모두 입력해 주세요.' : 'Add at least one question and complete all four options.');
+          const validQuestions = quizQuestions;
+          if (!validQuestions.length) throw new Error(language === 'ko' ? '질문을 하나 이상 추가해 주세요.' : 'Add at least one question.');
           for (let index = 0; index < validQuestions.length; index += 1) {
             const question = validQuestions[index];
             await createAssessmentQuestion({
