@@ -12,6 +12,7 @@ import {
   getAccessToken,
   getCurrentUser,
   getMySchool,
+  revokeSession,
   type CurrentUser,
   type School
 } from '../lib/api';
@@ -131,7 +132,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [refreshSession]);
 
   const logout = useCallback(() => {
-    clearTokens();
+    void revokeSession().catch(() => undefined);
     setUser(null);
     setSchool(null);
     setSchoolStatus('idle');
