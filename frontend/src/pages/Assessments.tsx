@@ -127,6 +127,10 @@ export function Assessments() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (!form.lesson || !form.title.trim()) return;
+    if (form.type === 'QUIZ' && !quizQuestions.some((question) => question.prompt.trim() && question.options.every((option) => option.trim()))) {
+      setError(language === 'ko' ? '퀴즈 질문과 네 개의 선택지를 입력해 주세요.' : 'Add at least one quiz question and complete all four options before creating the assessment.');
+      return;
+    }
     setSaving(true); setError('');
     try {
       const payload: Record<string, unknown> = {
