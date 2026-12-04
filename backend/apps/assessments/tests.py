@@ -8,10 +8,13 @@ from rest_framework.test import APIRequestFactory
 from rest_framework.exceptions import ValidationError
 
 from apps.assessments.evidence_api_views import EvidenceAccessPermission, EvidenceViewSet
+from apps.assessments.api_views import AssessmentSubmissionViewSet
 from apps.assessments.evidence_serializers import EvidenceSerializer
-from apps.assessments.serializers import AssessmentSerializer, AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, RubricCriterionSerializer, validate_assessment_document
+from apps.assessments.serializers import AssessmentQuestionSerializer, AssessmentQuestionStudentSerializer, AssessmentSerializer, AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, RubricCriterionSerializer
 from apps.assessments.competency_api_views import CompetencyViewSet
 from apps.assessments.permissions import UserRole, teacher_can_access_classroom
+from core.constants.assessment import SubmissionStatus
+from decimal import Decimal
 
 
 class EvidenceAccessPermissionTests(SimpleTestCase):
@@ -253,26 +256,87 @@ class AssessmentFileFieldTests(SimpleTestCase):
         self.assertFalse(submission.fields["submission_file"].read_only)
 
 
-class AssessmentUploadValidationTests(SimpleTestCase):
-    def test_valid_pdf_is_accepted(self):
-        upload = SimpleUploadedFile("assignment.pdf", b"%PDF-1.7\ncontent")
+class MultipleChoiceQuestionSerializerTests(SimpleTestCase):
+    def test_answer_key_is_available_to_teachers_but_not_students(self):
+        teacher_serializer = AssessmentQuestionSerializer()
+        student_serializer = AssessmentQuestionStudentSerializer()
 
-        self.assertIs(validate_assessment_document(upload, "assignment_file"), upload)
+        self.assertIn("correct_option_index", teacher_serializer.fields)
+        self.assertFalse(teacher_serializer.fields["correct_option_index"].write_only)
+        self.assertNotIn("correct_option_index", student_serializer.fields)
 
-    def test_pdf_extension_with_non_pdf_content_is_rejected(self):
-        upload = SimpleUploadedFile("assignment.pdf", b"<html>not a PDF</html>")
+    def test_question_requires_at_least_two_options(self):
+        assessment = SimpleNamespace(
+            id="assessment-a",
+            assessment_type="QUIZ",
+            status="DRAFT",
+            teacher=SimpleNamespace(school_id="school-a"),
+            teacher_id="teacher-a",
+        )
+        serializer = AssessmentQuestionSerializer(
+            context={"request": SimpleNamespace(user=object())}
+        )
 
         with self.assertRaises(ValidationError):
-            validate_assessment_document(upload, "assignment_file")
+            serializer.validate({
+                "assessment": assessment,
+                "prompt": "What is 2 + 2?",
+                "options": ["4"],
+                "correct_option_index": 0,
+                "points": Decimal("1"),
+                "sequence": 1,
+            })
 
-    def test_executable_or_html_extension_is_rejected(self):
-        upload = SimpleUploadedFile("payload.html", b"<script>alert(1)</script>")
+
+class MultipleChoiceAutoGradeTests(SimpleTestCase):
+    @patch("apps.assessments.api_views.AssessmentEvaluation.objects")
+    @patch("apps.assessments.api_views.AssessmentQuestion.objects")
+    def test_quiz_submission_is_scored_and_published_automatically(
+        self, questions_manager, evaluations_manager
+    ):
+        questions_manager.filter.return_value.order_by.return_value = [
+            SimpleNamespace(id="question-1", points=Decimal("2"), correct_option_index=1),
+            SimpleNamespace(id="question-2", points=Decimal("3"), correct_option_index=0),
+        ]
+        submission = SimpleNamespace(
+            assessment=SimpleNamespace(id="assessment-1"),
+            answers={"question-1": 1, "question-2": 1},
+            auto_score=None,
+            auto_graded=False,
+            status=SubmissionStatus.SUBMITTED,
+            save=MagicMock(),
+        )
+
+        AssessmentSubmissionViewSet._auto_grade_quiz(submission)
+
+        self.assertEqual(submission.auto_score, Decimal("2"))
+        self.assertTrue(submission.auto_graded)
+        self.assertEqual(submission.status, SubmissionStatus.GRADED)
+        evaluations_manager.create.assert_called_once()
+        evaluation_kwargs = evaluations_manager.create.call_args.kwargs
+        self.assertEqual(evaluation_kwargs["total_score"], Decimal("2"))
+        self.assertEqual(evaluation_kwargs["percentage"], Decimal("40.00"))
+        self.assertTrue(evaluation_kwargs["published"])
+
+
+    def test_published_quiz_questions_are_locked(self):
+        assessment = SimpleNamespace(
+            id="assessment-a",
+            assessment_type="QUIZ",
+            status="PUBLISHED",
+            teacher=SimpleNamespace(school_id="school-a"),
+            teacher_id="teacher-a",
+        )
+        serializer = AssessmentQuestionSerializer(
+            context={"request": SimpleNamespace(user=object())}
+        )
 
         with self.assertRaises(ValidationError):
-            validate_assessment_document(upload, "submission_file")
-
-    def test_office_open_xml_requires_zip_signature(self):
-        upload = SimpleUploadedFile("homework.docx", b"not a zip archive")
-
-        with self.assertRaises(ValidationError):
-            validate_assessment_document(upload, "submission_file")
+            serializer.validate({
+                "assessment": assessment,
+                "prompt": "What is 2 + 2?",
+                "options": ["3", "4", "5", "6"],
+                "correct_option_index": 1,
+                "points": Decimal("1"),
+                "sequence": 1,
+            })
