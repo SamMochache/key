@@ -74,6 +74,8 @@ class AssessmentQuestionSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"assessment": "Teachers can only add questions to their own assessments."})
         if assessment.assessment_type != "QUIZ":
             raise serializers.ValidationError({"assessment": "Multiple-choice questions can only be added to quiz assessments."})
+        if assessment.status != "DRAFT":
+            raise serializers.ValidationError({"assessment": "Quiz questions can only be changed while the assessment is a draft."})
         if self.instance is not None and assessment.id != self.instance.assessment_id:
             raise serializers.ValidationError({"assessment": "A question cannot be moved to another assessment."})
         return attrs
