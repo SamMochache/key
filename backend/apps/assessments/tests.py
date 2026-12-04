@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.assessments.evidence_api_views import EvidenceAccessPermission, EvidenceViewSet
 from apps.assessments.evidence_serializers import EvidenceSerializer
-from apps.assessments.serializers import AssessmentSubmissionSerializer, CompetencyEvaluationSerializer
+from apps.assessments.serializers import AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, RubricCriterionSerializer
 from apps.assessments.competency_api_views import CompetencyViewSet
 from apps.assessments.permissions import UserRole, teacher_can_access_classroom
 
@@ -194,3 +194,48 @@ class TeacherClassroomTenantScopeTests(SimpleTestCase):
 
 def object_with_teacher(teacher):
     return SimpleNamespace(teacher_profile=teacher)
+
+
+class RubricCriterionParentTests(SimpleTestCase):
+    def test_rubric_is_a_writable_required_serializer_field(self):
+        serializer = RubricCriterionSerializer()
+
+        self.assertIn("rubric", serializer.fields)
+        self.assertFalse(serializer.fields["rubric"].read_only)
+        self.assertTrue(serializer.fields["rubric"].required)
+
+    @patch("apps.assessments.serializers.get_user_school", return_value=SimpleNamespace(id="school-a"))
+    @patch("apps.assessments.serializers.get_user_role", return_value=UserRole.ADMIN)
+    def test_school_admin_cannot_add_criterion_to_another_school_rubric(
+        self, _get_role, _get_school
+    ):
+        rubric = SimpleNamespace(
+            assessment=SimpleNamespace(
+                teacher=SimpleNamespace(school_id="school-b")
+            )
+        )
+        serializer = RubricCriterionSerializer(
+            context={"request": SimpleNamespace(user=object())}
+        )
+
+        with self.assertRaises(ValidationError):
+            serializer.validate_rubric(rubric)
+
+    @patch("apps.assessments.serializers.get_user_school", return_value=SimpleNamespace(id="school-a"))
+    @patch("apps.assessments.serializers.get_user_role", return_value=UserRole.TEACHER)
+    def test_teacher_can_add_criterion_to_own_school_rubric(
+        self, _get_role, _get_school
+    ):
+        teacher = SimpleNamespace(id="teacher-a")
+        user = SimpleNamespace(teacher_profile=teacher)
+        rubric = SimpleNamespace(
+            assessment=SimpleNamespace(
+                teacher_id="teacher-a",
+                teacher=SimpleNamespace(school_id="school-a"),
+            )
+        )
+        serializer = RubricCriterionSerializer(
+            context={"request": SimpleNamespace(user=user)}
+        )
+
+        self.assertIs(serializer.validate_rubric(rubric), rubric)

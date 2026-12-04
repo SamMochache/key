@@ -14,9 +14,27 @@ from .permissions import UserRole, get_user_role, get_user_school
 
 
 class RubricCriterionSerializer(serializers.ModelSerializer):
+    def validate_rubric(self, rubric):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        role = get_user_role(user)
+        school = get_user_school(user)
+        assessment = rubric.assessment
+
+        if school is not None and assessment.teacher.school_id != school.id:
+            raise serializers.ValidationError("The rubric belongs to another institution.")
+
+        if role == UserRole.TEACHER:
+            teacher = getattr(user, "teacher_profile", None)
+            if teacher is None or assessment.teacher_id != teacher.id:
+                raise serializers.ValidationError("Teachers can only add criteria to their own assessment rubrics.")
+
+        return rubric
+
     class Meta:
         model = RubricCriterion
-        fields = ["id", "title", "description", "maximum_score", "sequence"]
+        fields = ["id", "rubric", "title", "description", "maximum_score", "sequence"]
+        read_only_fields = ["id"]
 
 
 class RubricSerializer(serializers.ModelSerializer):
