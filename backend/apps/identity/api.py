@@ -1,4 +1,4 @@
-from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import permissions, status
@@ -139,7 +139,7 @@ class AuditedTokenObtainPairView(TokenObtainPairView):
 
 
 class LogoutView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.AllowAny]
 
     def post(self, request):
         raw_refresh = request.data.get("refresh")
@@ -158,15 +158,16 @@ class LogoutView(APIView):
             )
 
         token_user_id = str(refresh.get("user_id", ""))
-        if token_user_id != str(request.user.id):
+        if request.user.is_authenticated and token_user_id != str(request.user.id):
             return Response(
                 {"detail": "You can only revoke a refresh token issued to your own account."},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         refresh.blacklist()
+        actor = get_user_model().objects.filter(pk=token_user_id).first()
         record_audit_event(
-            actor=request.user,
+            actor=actor,
             action="AUTH_LOGOUT",
             resource_type="authentication",
             resource_id=str(request.user.id),
