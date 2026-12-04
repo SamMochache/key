@@ -3,6 +3,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import permissions, status
 from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework.response import Response
@@ -134,3 +136,41 @@ class AuditedTokenObtainPairSerializer(TokenObtainPairSerializer):
 
 class AuditedTokenObtainPairView(TokenObtainPairView):
     serializer_class = AuditedTokenObtainPairSerializer
+
+
+class LogoutView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        raw_refresh = request.data.get("refresh")
+        if not isinstance(raw_refresh, str) or not raw_refresh:
+            return Response(
+                {"refresh": "A refresh token is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            refresh = RefreshToken(raw_refresh)
+        except TokenError:
+            return Response(
+                {"refresh": "The refresh token is invalid or expired."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        token_user_id = str(refresh.get("user_id", ""))
+        if token_user_id != str(request.user.id):
+            return Response(
+                {"detail": "You can only revoke a refresh token issued to your own account."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        refresh.blacklist()
+        record_audit_event(
+            actor=request.user,
+            action="AUTH_LOGOUT",
+            resource_type="authentication",
+            resource_id=str(request.user.id),
+            metadata={"outcome": "success"},
+            request=request,
+        )
+        return Response(status=status.HTTP_205_RESET_CONTENT)
