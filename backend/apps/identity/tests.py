@@ -319,3 +319,29 @@ class IdentityApiTests(APITestCase):
             format="json",
         )
         self.assertEqual(still_valid.status_code, status.HTTP_200_OK)
+
+
+    def test_password_change_revokes_all_existing_refresh_tokens(self):
+        pair = self.client.post(
+            reverse("token-obtain-pair"),
+            {"email": self.user.email, "password": self.password},
+            format="json",
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {pair.data['access']}")
+        changed = self.client.post(
+            reverse("change-password"),
+            {
+                "current_password": self.password,
+                "new_password": "Strong-new-password-789!",
+                "confirm_password": "Strong-new-password-789!",
+            },
+            format="json",
+        )
+        refreshed = self.client.post(
+            reverse("token-refresh"),
+            {"refresh": pair.data["refresh"]},
+            format="json",
+        )
+
+        self.assertEqual(changed.status_code, status.HTTP_200_OK)
+        self.assertEqual(refreshed.status_code, status.HTTP_401_UNAUTHORIZED)
