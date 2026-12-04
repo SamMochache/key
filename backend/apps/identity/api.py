@@ -94,6 +94,14 @@ class ChangePasswordView(APIView):
 
         request.user.set_password(new_password)
         request.user.save(update_fields=["password"])
+        record_audit_event(
+            actor=request.user,
+            action="PASSWORD_CHANGED",
+            resource_type="user",
+            resource_id=str(request.user.id),
+            metadata={"outcome": "success"},
+            request=request,
+        )
         update_session_auth_hash(request, request.user)
         return Response({"detail": "Password changed successfully."})
 
