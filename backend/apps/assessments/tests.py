@@ -9,7 +9,7 @@ from rest_framework.exceptions import ValidationError
 from apps.assessments.evidence_api_views import EvidenceAccessPermission, EvidenceViewSet
 from apps.assessments.api_views import AssessmentSubmissionViewSet
 from apps.assessments.evidence_serializers import EvidenceSerializer
-from apps.assessments.serializers import AssessmentQuestionSerializer, AssessmentSerializer, AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, RubricCriterionSerializer
+from apps.assessments.serializers import AssessmentQuestionSerializer, AssessmentQuestionStudentSerializer, AssessmentSerializer, AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, RubricCriterionSerializer
 from apps.assessments.competency_api_views import CompetencyViewSet
 from apps.assessments.permissions import UserRole, teacher_can_access_classroom
 from core.constants.assessment import SubmissionStatus
@@ -256,10 +256,13 @@ class AssessmentFileFieldTests(SimpleTestCase):
 
 
 class MultipleChoiceQuestionSerializerTests(SimpleTestCase):
-    def test_correct_answer_is_never_included_in_question_responses(self):
-        serializer = AssessmentQuestionSerializer()
+    def test_answer_key_is_available_to_teachers_but_not_students(self):
+        teacher_serializer = AssessmentQuestionSerializer()
+        student_serializer = AssessmentQuestionStudentSerializer()
 
-        self.assertTrue(serializer.fields["correct_option_index"].write_only)
+        self.assertIn("correct_option_index", teacher_serializer.fields)
+        self.assertFalse(teacher_serializer.fields["correct_option_index"].write_only)
+        self.assertNotIn("correct_option_index", student_serializer.fields)
 
     def test_question_requires_at_least_two_options(self):
         assessment = SimpleNamespace(
