@@ -7,10 +7,13 @@ from rest_framework.test import APIRequestFactory
 from rest_framework.exceptions import ValidationError
 
 from apps.assessments.evidence_api_views import EvidenceAccessPermission, EvidenceViewSet
+from apps.assessments.api_views import AssessmentSubmissionViewSet
 from apps.assessments.evidence_serializers import EvidenceSerializer
-from apps.assessments.serializers import AssessmentSerializer, AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, RubricCriterionSerializer
+from apps.assessments.serializers import AssessmentQuestionSerializer, AssessmentSerializer, AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, RubricCriterionSerializer
 from apps.assessments.competency_api_views import CompetencyViewSet
 from apps.assessments.permissions import UserRole, teacher_can_access_classroom
+from core.constants.assessment import SubmissionStatus
+from decimal import Decimal
 
 
 class EvidenceAccessPermissionTests(SimpleTestCase):
@@ -250,3 +253,62 @@ class AssessmentFileFieldTests(SimpleTestCase):
         self.assertIn("submission_file", submission.fields)
         self.assertFalse(assessment.fields["assignment_file"].read_only)
         self.assertFalse(submission.fields["submission_file"].read_only)
+
+
+class MultipleChoiceQuestionSerializerTests(SimpleTestCase):
+    def test_correct_answer_is_never_included_in_question_responses(self):
+        serializer = AssessmentQuestionSerializer()
+
+        self.assertTrue(serializer.fields["correct_option_index"].write_only)
+
+    def test_question_requires_at_least_two_options(self):
+        assessment = SimpleNamespace(
+            id="assessment-a",
+            assessment_type="QUIZ",
+            teacher=SimpleNamespace(school_id="school-a"),
+            teacher_id="teacher-a",
+        )
+        serializer = AssessmentQuestionSerializer(
+            context={"request": SimpleNamespace(user=object())}
+        )
+
+        with self.assertRaises(ValidationError):
+            serializer.validate({
+                "assessment": assessment,
+                "prompt": "What is 2 + 2?",
+                "options": ["4"],
+                "correct_option_index": 0,
+                "points": Decimal("1"),
+                "sequence": 1,
+            })
+
+
+class MultipleChoiceAutoGradeTests(SimpleTestCase):
+    @patch("apps.assessments.api_views.AssessmentEvaluation.objects")
+    @patch("apps.assessments.api_views.AssessmentQuestion.objects")
+    def test_quiz_submission_is_scored_and_published_automatically(
+        self, questions_manager, evaluations_manager
+    ):
+        questions_manager.filter.return_value.order_by.return_value = [
+            SimpleNamespace(id="question-1", points=Decimal("2"), correct_option_index=1),
+            SimpleNamespace(id="question-2", points=Decimal("3"), correct_option_index=0),
+        ]
+        submission = SimpleNamespace(
+            assessment=SimpleNamespace(id="assessment-1"),
+            answers={"question-1": 1, "question-2": 1},
+            auto_score=None,
+            auto_graded=False,
+            status=SubmissionStatus.SUBMITTED,
+            save=MagicMock(),
+        )
+
+        AssessmentSubmissionViewSet._auto_grade_quiz(submission)
+
+        self.assertEqual(submission.auto_score, Decimal("2"))
+        self.assertTrue(submission.auto_graded)
+        self.assertEqual(submission.status, SubmissionStatus.GRADED)
+        evaluations_manager.create.assert_called_once()
+        evaluation_kwargs = evaluations_manager.create.call_args.kwargs
+        self.assertEqual(evaluation_kwargs["total_score"], Decimal("2"))
+        self.assertEqual(evaluation_kwargs["percentage"], Decimal("40.00"))
+        self.assertTrue(evaluation_kwargs["published"])
