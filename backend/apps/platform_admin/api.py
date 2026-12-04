@@ -172,6 +172,9 @@ class PlatformAuditLogView(APIView):
                 "actor_email": item.actor.email if item.actor else None,
                 "school": item.school.name if item.school else None,
                 "metadata": item.metadata,
+                "ip_address": item.ip_address,
+                "user_agent": item.user_agent,
+                "request_id": item.request_id,
                 "created_at": item.created_at,
             }
             for item in page
