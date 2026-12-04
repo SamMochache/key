@@ -84,6 +84,12 @@ class AssessmentSerializer(serializers.ModelSerializer):
 
         lesson = attrs.get("lesson_session", getattr(self.instance, "lesson_session", None))
         teacher = attrs.get("teacher", getattr(self.instance, "teacher", None))
+        assignment_file = attrs.get("assignment_file")
+        if assignment_file is not None:
+            if not settings.DEBUG and not getattr(settings, "MEDIA_STORAGE_CONFIGURED", False):
+                raise serializers.ValidationError({"assignment_file": "Private file storage is not configured for production uploads."})
+            if assignment_file.size > 20 * 1024 * 1024:
+                raise serializers.ValidationError({"assignment_file": "Assignment files must be 20 MB or smaller."})
 
         if role == UserRole.ADMIN and teacher is None:
             raise serializers.ValidationError({"teacher": "Select the teacher responsible for this assessment."})
@@ -122,7 +128,7 @@ class AssessmentSerializer(serializers.ModelSerializer):
         fields = [
             "id", "lesson_session", "lesson_session_title", "teacher", "teacher_name",
             "title", "description", "assessment_type", "status", "due_date",
-            "maximum_score", "allow_resubmission", "rubric", "created_at", "updated_at",
+            "maximum_score", "allow_resubmission", "assignment_file", "rubric", "created_at", "updated_at",
         ]
         read_only_fields = ["created_at", "updated_at"]
 
@@ -143,8 +149,12 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
         assessment = attrs.get("assessment", getattr(self.instance, "assessment", None))
         enrollment = attrs.get("enrollment", getattr(self.instance, "enrollment", None))
 
-        if attrs.get("submission_file") is not None and not settings.DEBUG and not getattr(settings, "MEDIA_STORAGE_CONFIGURED", False):
-            raise serializers.ValidationError({"submission_file": "File storage is not configured. Configure private object storage before uploading submissions."})
+        submission_file = attrs.get("submission_file")
+        if submission_file is not None:
+            if not settings.DEBUG and not getattr(settings, "MEDIA_STORAGE_CONFIGURED", False):
+                raise serializers.ValidationError({"submission_file": "Private file storage is not configured for production uploads."})
+            if submission_file.size > 20 * 1024 * 1024:
+                raise serializers.ValidationError({"submission_file": "Submission files must be 20 MB or smaller."})
 
         school = get_user_school(user)
         if school is not None and (
