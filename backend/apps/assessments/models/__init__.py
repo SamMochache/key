@@ -8,6 +8,7 @@ from .ai_narrative_report import AINarrativeReport
 from .ai_narrative_report_history import AINarrativeReportHistory
 from .rubric import Rubric
 from .rubric_criterion import RubricCriterion
+from .question import AssessmentQuestion
 from .submission import AssessmentSubmission
 
 __all__ = [
@@ -15,6 +16,7 @@ __all__ = [
     "AssessmentSubmission",
     "Rubric",
     "RubricCriterion",
+    "AssessmentQuestion",
     "AssessmentEvaluation",
     "CriterionScore",
     "CompetencyEvaluation",
