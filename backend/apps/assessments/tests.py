@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
 from rest_framework.test import APIRequestFactory
 
@@ -8,7 +9,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.assessments.evidence_api_views import EvidenceAccessPermission, EvidenceViewSet
 from apps.assessments.evidence_serializers import EvidenceSerializer
-from apps.assessments.serializers import AssessmentSerializer, AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, RubricCriterionSerializer
+from apps.assessments.serializers import AssessmentSerializer, AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, RubricCriterionSerializer, validate_assessment_document
 from apps.assessments.competency_api_views import CompetencyViewSet
 from apps.assessments.permissions import UserRole, teacher_can_access_classroom
 
@@ -250,3 +251,28 @@ class AssessmentFileFieldTests(SimpleTestCase):
         self.assertIn("submission_file", submission.fields)
         self.assertFalse(assessment.fields["assignment_file"].read_only)
         self.assertFalse(submission.fields["submission_file"].read_only)
+
+
+class AssessmentUploadValidationTests(SimpleTestCase):
+    def test_valid_pdf_is_accepted(self):
+        upload = SimpleUploadedFile("assignment.pdf", b"%PDF-1.7\ncontent")
+
+        self.assertIs(validate_assessment_document(upload, "assignment_file"), upload)
+
+    def test_pdf_extension_with_non_pdf_content_is_rejected(self):
+        upload = SimpleUploadedFile("assignment.pdf", b"<html>not a PDF</html>")
+
+        with self.assertRaises(ValidationError):
+            validate_assessment_document(upload, "assignment_file")
+
+    def test_executable_or_html_extension_is_rejected(self):
+        upload = SimpleUploadedFile("payload.html", b"<script>alert(1)</script>")
+
+        with self.assertRaises(ValidationError):
+            validate_assessment_document(upload, "submission_file")
+
+    def test_office_open_xml_requires_zip_signature(self):
+        upload = SimpleUploadedFile("homework.docx", b"not a zip archive")
+
+        with self.assertRaises(ValidationError):
+            validate_assessment_document(upload, "submission_file")
