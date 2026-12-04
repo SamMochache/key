@@ -61,6 +61,12 @@ class Assessment(BaseModel):
         default=False,
     )
 
+    assignment_file = models.FileField(
+        upload_to="assessments/assignments/",
+        null=True,
+        blank=True,
+    )
+
     class Meta:
         db_table = "assessments"
 

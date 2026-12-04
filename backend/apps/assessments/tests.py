@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.assessments.evidence_api_views import EvidenceAccessPermission, EvidenceViewSet
 from apps.assessments.evidence_serializers import EvidenceSerializer
-from apps.assessments.serializers import AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, RubricCriterionSerializer
+from apps.assessments.serializers import AssessmentSerializer, AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, RubricCriterionSerializer
 from apps.assessments.competency_api_views import CompetencyViewSet
 from apps.assessments.permissions import UserRole, teacher_can_access_classroom
 
@@ -239,3 +239,14 @@ class RubricCriterionParentTests(SimpleTestCase):
         )
 
         self.assertIs(serializer.validate_rubric(rubric), rubric)
+
+
+class AssessmentFileFieldTests(SimpleTestCase):
+    def test_assignment_and_student_submission_files_are_exposed(self):
+        assessment = AssessmentSerializer()
+        submission = AssessmentSubmissionSerializer()
+
+        self.assertIn("assignment_file", assessment.fields)
+        self.assertIn("submission_file", submission.fields)
+        self.assertFalse(assessment.fields["assignment_file"].read_only)
+        self.assertFalse(submission.fields["submission_file"].read_only)
