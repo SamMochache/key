@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from django.conf import settings
 from rest_framework import serializers
 
@@ -11,6 +13,43 @@ from .models import (
     RubricCriterion,
 )
 from .permissions import UserRole, get_user_role, get_user_school
+
+
+
+ALLOWED_ASSESSMENT_FILE_EXTENSIONS = {
+    ".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".csv", ".txt", ".rtf",
+}
+OFFICE_OPEN_XML_EXTENSIONS = {".docx", ".pptx", ".xlsx"}
+OLE_OFFICE_EXTENSIONS = {".doc", ".ppt", ".xls"}
+OLE_FILE_SIGNATURE = b"\\xd0\\xcf\\x11\\xe0\\xa1\\xb1\\x1a\\xe1"
+
+
+def validate_assessment_document(upload, field_name):
+    """Validate document extension, size, and basic file signature before storage."""
+    extension = Path(upload.name).suffix.lower()
+    if extension not in ALLOWED_ASSESSMENT_FILE_EXTENSIONS:
+        raise serializers.ValidationError({
+            field_name: "Use a PDF, Office document, CSV, TXT, or RTF file."
+        })
+    if upload.size > 20 * 1024 * 1024:
+        raise serializers.ValidationError({field_name: "Files must be 20 MB or smaller."})
+
+    upload.seek(0)
+    header = upload.read(4096)
+    upload.seek(0)
+
+    if extension == ".pdf" and not header.startswith(b"%PDF-"):
+        raise serializers.ValidationError({field_name: "The uploaded file is not a valid PDF document."})
+    if extension in OFFICE_OPEN_XML_EXTENSIONS and not header.startswith(b"PK\\x03\\x04"):
+        raise serializers.ValidationError({field_name: "The uploaded file does not match its Office document extension."})
+    if extension in OLE_OFFICE_EXTENSIONS and not header.startswith(OLE_FILE_SIGNATURE):
+        raise serializers.ValidationError({field_name: "The uploaded file does not match its Office document extension."})
+    if extension == ".rtf" and not header.lstrip().startswith(b"{\\rtf"):
+        raise serializers.ValidationError({field_name: "The uploaded file is not a valid RTF document."})
+    if extension in {".txt", ".csv"} and b"\\x00" in header:
+        raise serializers.ValidationError({field_name: "Text and CSV uploads cannot contain binary data."})
+
+    return upload
 
 
 class RubricCriterionSerializer(serializers.ModelSerializer):
@@ -88,8 +127,7 @@ class AssessmentSerializer(serializers.ModelSerializer):
         if assignment_file is not None:
             if not settings.DEBUG and not getattr(settings, "MEDIA_STORAGE_CONFIGURED", False):
                 raise serializers.ValidationError({"assignment_file": "Private file storage is not configured for production uploads."})
-            if assignment_file.size > 20 * 1024 * 1024:
-                raise serializers.ValidationError({"assignment_file": "Assignment files must be 20 MB or smaller."})
+            validate_assessment_document(assignment_file, "assignment_file")
 
         if role == UserRole.ADMIN and teacher is None:
             raise serializers.ValidationError({"teacher": "Select the teacher responsible for this assessment."})
@@ -153,8 +191,7 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
         if submission_file is not None:
             if not settings.DEBUG and not getattr(settings, "MEDIA_STORAGE_CONFIGURED", False):
                 raise serializers.ValidationError({"submission_file": "Private file storage is not configured for production uploads."})
-            if submission_file.size > 20 * 1024 * 1024:
-                raise serializers.ValidationError({"submission_file": "Submission files must be 20 MB or smaller."})
+            validate_assessment_document(submission_file, "submission_file")
 
         school = get_user_school(user)
         if school is not None and (
