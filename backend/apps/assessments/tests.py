@@ -312,3 +312,26 @@ class MultipleChoiceAutoGradeTests(SimpleTestCase):
         self.assertEqual(evaluation_kwargs["total_score"], Decimal("2"))
         self.assertEqual(evaluation_kwargs["percentage"], Decimal("40.00"))
         self.assertTrue(evaluation_kwargs["published"])
+
+
+    def test_published_quiz_questions_are_locked(self):
+        assessment = SimpleNamespace(
+            id="assessment-a",
+            assessment_type="QUIZ",
+            status="PUBLISHED",
+            teacher=SimpleNamespace(school_id="school-a"),
+            teacher_id="teacher-a",
+        )
+        serializer = AssessmentQuestionSerializer(
+            context={"request": SimpleNamespace(user=object())}
+        )
+
+        with self.assertRaises(ValidationError):
+            serializer.validate({
+                "assessment": assessment,
+                "prompt": "What is 2 + 2?",
+                "options": ["3", "4", "5", "6"],
+                "correct_option_index": 1,
+                "points": Decimal("1"),
+                "sequence": 1,
+            })
