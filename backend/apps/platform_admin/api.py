@@ -13,6 +13,7 @@ from apps.schools.models import School, SchoolAdministrator
 from apps.students.models import Student
 from apps.teachers.models import Teacher
 
+from .audit import record_audit_event
 from .models import AuditLog, PlatformSetting
 from .permissions import IsPlatformAdmin
 
@@ -134,13 +135,14 @@ class PlatformUserStatusView(APIView):
         user.is_active = is_active
         user.status = "ACTIVE" if is_active else "SUSPENDED"
         user.save(update_fields=["is_active", "status", "updated_at"])
-        AuditLog.objects.create(
+        record_audit_event(
             actor=request.user,
             school=_school_for_user(user),
             action="USER_ACTIVATED" if is_active else "USER_SUSPENDED",
             resource_type="user",
             resource_id=str(user.id),
-            metadata={"email": user.email},
+            metadata={"status": user.status},
+            request=request,
         )
         return Response(PlatformUserListView._serialize(user))
 
@@ -211,12 +213,13 @@ class PlatformSettingsView(APIView):
             )
             setting.value = value
             setting.save(update_fields=["value", "updated_at"])
-            AuditLog.objects.create(
+            record_audit_event(
                 actor=request.user,
                 action="PLATFORM_SETTING_UPDATED",
                 resource_type="platform_setting",
                 resource_id=key,
-                metadata={"value": value},
+                metadata={"setting_key": key},
+                request=request,
             )
         return self.get(request)
 
@@ -242,13 +245,14 @@ class InstitutionOverviewView(APIView):
             "student_profile__school",
             "parent_profile__school",
         )
-        AuditLog.objects.create(
+        record_audit_event(
             actor=request.user,
             school=school,
             action="INSTITUTION_VIEWED",
             resource_type="school",
             resource_id=str(school.id),
             metadata={"mode": "platform_overview"},
+            request=request,
         )
         return Response(
             {
@@ -304,13 +308,14 @@ class SchoolAdministratorCreateView(APIView):
             timezone=school.timezone,
         )
         administrator = SchoolAdministrator.objects.create(user=user, school=school)
-        AuditLog.objects.create(
+        record_audit_event(
             actor=request.user,
             school=school,
             action="SCHOOL_ADMIN_CREATED",
             resource_type="school_administrator",
             resource_id=str(administrator.id),
-            metadata={"email": user.email},
+            metadata={"outcome": "created"},
+            request=request,
         )
         return Response(
             {
