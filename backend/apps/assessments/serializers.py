@@ -40,7 +40,7 @@ class RubricCriterionSerializer(serializers.ModelSerializer):
 
 
 class AssessmentQuestionSerializer(serializers.ModelSerializer):
-    correct_option_index = serializers.IntegerField(write_only=True)
+    correct_option_index = serializers.IntegerField()
 
     def validate(self, attrs):
         assessment = attrs.get("assessment", getattr(self.instance, "assessment", None))
@@ -84,6 +84,15 @@ class AssessmentQuestionSerializer(serializers.ModelSerializer):
         model = AssessmentQuestion
         fields = ["id", "assessment", "prompt", "options", "correct_option_index", "points", "sequence"]
         read_only_fields = ["id"]
+
+
+
+class AssessmentQuestionStudentSerializer(serializers.ModelSerializer):
+    """Student-safe question representation; never includes the answer key."""
+
+    class Meta:
+        model = AssessmentQuestion
+        fields = ["id", "assessment", "prompt", "options", "points", "sequence"]
 
 
 class RubricSerializer(serializers.ModelSerializer):
