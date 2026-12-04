@@ -144,6 +144,16 @@ class AssessmentQuestionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet
             queryset = queryset.filter(assessment_id=assessment_id)
         return queryset
 
+    def perform_update(self, serializer):
+        if serializer.instance.assessment.status != "DRAFT":
+            raise PermissionDenied("Quiz questions cannot be changed after the assessment is published.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.assessment.status != "DRAFT":
+            raise PermissionDenied("Quiz questions cannot be deleted after the assessment is published.")
+        instance.delete()
+
 
 class AssessmentSubmissionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
     serializer_class = AssessmentSubmissionSerializer
