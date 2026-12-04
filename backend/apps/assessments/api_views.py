@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.db.models import Sum
@@ -208,6 +210,8 @@ class AssessmentSubmissionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewS
         submission = serializer.save(submitted_by=self.request.user)
         if role == UserRole.STUDENT:
             self._mark_submitted(submission)
+            if submission.assessment.assessment_type == "QUIZ":
+                self._auto_grade_quiz(submission)
 
     @staticmethod
     def _mark_submitted(submission):
@@ -216,6 +220,42 @@ class AssessmentSubmissionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewS
         due_date = submission.assessment.due_date
         submission.is_late = bool(due_date and timezone.localdate() > due_date)
         submission.save(update_fields=["status", "submitted_at", "is_late", "updated_at"])
+
+    @staticmethod
+    @transaction.atomic
+    def _auto_grade_quiz(submission):
+        questions = list(
+            AssessmentQuestion.objects.filter(assessment=submission.assessment).order_by("sequence")
+        )
+        answers = submission.answers or {}
+        maximum_score = sum((question.points for question in questions), Decimal("0"))
+        earned_score = sum(
+            (
+                question.points
+                for question in questions
+                if answers.get(str(question.id)) == question.correct_option_index
+            ),
+            Decimal("0"),
+        )
+        percentage = (
+            (earned_score / maximum_score * Decimal("100")).quantize(Decimal("0.01"))
+            if maximum_score
+            else Decimal("0.00")
+        )
+        now = timezone.now()
+        submission.auto_score = earned_score
+        submission.auto_graded = True
+        submission.status = SubmissionStatus.GRADED
+        submission.save(
+            update_fields=["auto_score", "auto_graded", "status", "updated_at"]
+        )
+        AssessmentEvaluation.objects.create(
+            submission=submission,
+            total_score=earned_score,
+            percentage=percentage,
+            published=True,
+            published_at=now,
+        )
 
     def perform_update(self, serializer):
         role = get_user_role(self.request.user)
