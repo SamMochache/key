@@ -20,6 +20,7 @@ import {
   updateAssessment,
   updateCriterionScore,
   updateEvaluation,
+  updateSubmission,
   type ApiAssessment,
   type ApiEvaluation,
   type ApiSubmission,
@@ -57,7 +58,9 @@ export function Assessments() {
   const [modal, setModal] = useState<'create' | 'submit' | 'grade' | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
-  const [form, setForm] = useState({ title: '', description: '', type: 'ASSIGNMENT', lesson: '', dueDate: '', maximumScore: '100', teacher: '' });
+  const [form, setForm] = useState({ title: '', description: '', type: 'ASSIGNMENT', lesson: '', dueDate: '', maximumScore: '100', teacher: '', allowResubmission: false });
+  const [assignmentFile, setAssignmentFile] = useState<File | null>(null);
+  const [submissionFile, setSubmissionFile] = useState<File | null>(null);
   const [submissionText, setSubmissionText] = useState('');
   const [score, setScore] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -127,10 +130,18 @@ export function Assessments() {
         assessment_type: form.type,
         due_date: form.dueDate || null,
         maximum_score: form.maximumScore ? Number(form.maximumScore) : null,
-        allow_resubmission: false,
+        allow_resubmission: form.allowResubmission,
       };
       if (isAdmin) payload.teacher = form.teacher;
-      const created = await createAssessment(payload);
+      let created: ApiAssessment;
+      if (assignmentFile) {
+        const body = new FormData();
+        Object.entries(payload).forEach(([key, value]) => body.append(key, value === null ? '' : String(value)));
+        body.append('assignment_file', assignmentFile);
+        created = await createAssessment(body);
+      } else {
+        created = await createAssessment(payload);
+      }
       setAssessments((current) => [created, ...current.filter((item) => item.id !== created.id)]);
       setSelectedAssessment(created);
       setModal(null);
@@ -164,30 +175,36 @@ export function Assessments() {
     setSelectedAssessment(assessment);
     const existing = submissions.find((s) => s.assessment === assessment.id);
     setSubmissionText(existing?.submission_text || '');
+    setSubmissionFile(null);
     setModal('submit');
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedAssessment) return;
+    if (!submissionText.trim() && !submissionFile) {
+      setError('Add written work or choose a file before submitting.');
+      return;
+    }
     const lesson = lessons.find((l) => l.id === selectedAssessment.lesson_session);
     const enrollment = enrollments.find((item) => !lesson || item.classroom === lesson.classroom);
     if (!enrollment) { setError(t('assessments.noEnrollment')); return; }
     setSaving(true); setError('');
     try {
       const existing = submissions.find((s) => s.assessment === selectedAssessment.id);
-      const payload = { assessment: selectedAssessment.id, enrollment: enrollment.id, submission_text: submissionText.trim(), status: 'SUBMITTED' };
-      if (existing) {
-        const { default: unused } = await import('../lib/assessmentsApi').catch(() => ({ default: null }));
-        void unused;
-        // The API client intentionally exposes submission creation for the first submission.
-        // A duplicate is rejected by the backend, so keep the existing submission unchanged here.
+      if (existing && !selectedAssessment.allow_resubmission) {
         setError(t('assessments.alreadySubmitted'));
-      } else {
-        await requestSubmission(payload);
-        setSubmissions(await listSubmissions());
-        setModal(null); setMessage(t('assessments.submitSuccess'));
+        return;
       }
+      const body = new FormData();
+      body.append('assessment', selectedAssessment.id);
+      body.append('enrollment', enrollment.id);
+      body.append('submission_text', submissionText.trim());
+      if (submissionFile) body.append('submission_file', submissionFile);
+      if (existing) await updateSubmission(existing.id, body);
+      else await requestSubmission(body);
+      setSubmissions(await listSubmissions());
+      setModal(null); setMessage(t('assessments.submitSuccess'));
     } catch (err) { setError(err instanceof Error ? err.message : t('assessments.submitError')); }
     finally { setSaving(false); }
   }
@@ -235,7 +252,7 @@ export function Assessments() {
 
       {(isTeacher || isAdmin) && (
         <div className="mb-6 flex justify-end">
-          <Button onClick={() => { setForm({ title: '', description: '', type: 'ASSIGNMENT', lesson: lessons[0]?.id || '', dueDate: '', maximumScore: '100', teacher: teachers[0]?.id || '' }); setModal('create'); }}>{t('assessments.create')}</Button>
+          <Button onClick={() => { setForm({ title: '', description: '', type: 'ASSIGNMENT', lesson: lessons[0]?.id || '', dueDate: '', maximumScore: '100', teacher: teachers[0]?.id || '', allowResubmission: false }); setAssignmentFile(null); setModal('create'); }}>{t('assessments.create')}</Button>
         </div>
       )}
 
@@ -249,7 +266,7 @@ export function Assessments() {
                 {visibleAssessments.map((a) => {
                   const mine = submissions.find((s) => s.assessment === a.id);
                   return <tr key={a.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <td className="px-5 py-4"><p className="font-semibold text-slate-800 dark:text-slate-100">{a.title}</p><p className="text-xs text-slate-400">{a.lesson_session_title}</p></td>
+                    <td className="px-5 py-4"><p className="font-semibold text-slate-800 dark:text-slate-100">{a.title}</p><p className="text-xs text-slate-400">{a.lesson_session_title}</p>{a.assignment_file && <a className="mt-1 inline-block text-xs font-semibold text-brand-600 hover:underline" href={a.assignment_file} target="_blank" rel="noreferrer">Download assignment file</a>}</td>
                     <td className="px-5 py-4 text-slate-600 dark:text-slate-300">{label(a.assessment_type, t)}</td>
                     <td className="px-5 py-4 text-slate-600 dark:text-slate-300">{formatDate(a.due_date, language)}</td>
                     <td className="px-5 py-4"><Badge tone={a.status === 'PUBLISHED' ? 'emerald' : a.status === 'CLOSED' ? 'warm' : 'brand'}>{label(a.status, t)}{mine ? ` · ${label(mine.status, t)}` : ''}</Badge></td>
@@ -273,8 +290,8 @@ export function Assessments() {
       {modal && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setModal(null); }}>
         <div className="w-full max-w-xl rounded-xl bg-white dark:bg-slate-900 shadow-2xl max-h-[90vh] overflow-y-auto">
           <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex justify-between"><div><h2 className="font-bold text-lg text-slate-900 dark:text-white">{modal === 'create' ? t('assessments.createTitle') : modal === 'submit' ? t('assessments.submitTitle') : t('assessments.gradeTitle')}</h2><p className="text-sm text-slate-400 mt-1">{modal === 'create' ? t('assessments.attachLesson') : selectedAssessment?.title}</p></div><button className="text-slate-400" onClick={() => setModal(null)}>✕</button></div>
-          {modal === 'create' && <form onSubmit={handleCreate} className="p-5 space-y-4"><input required className="w-full rounded-lg border border-slate-200 p-3 bg-transparent" placeholder={t('assessments.titlePlaceholder')} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /><textarea className="w-full rounded-lg border border-slate-200 p-3 bg-transparent" rows={3} placeholder={t('assessments.descriptionPlaceholder')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /><div className="grid grid-cols-2 gap-3"><select className="rounded-lg border border-slate-200 p-3 bg-transparent" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>{types.map((type) => <option key={type} value={type}>{label(type, t)}</option>)}</select><input type="number" min="1" required className="rounded-lg border border-slate-200 p-3 bg-transparent" placeholder={t('assessments.maximumScore')} value={form.maximumScore} onChange={(e) => setForm({ ...form, maximumScore: e.target.value })} /></div><select required className="w-full rounded-lg border border-slate-200 p-3 bg-transparent" value={form.lesson} onChange={(e) => setForm({ ...form, lesson: e.target.value })}><option value="">{t('assessments.selectLesson')}</option>{lessons.map((l) => <option key={l.id} value={l.id}>{l.lesson_date} · {l.classroom_name} · {l.subject_name}</option>)}</select>{isAdmin && <select required className="w-full rounded-lg border border-slate-200 p-3 bg-transparent" value={form.teacher} onChange={(e) => setForm({ ...form, teacher: e.target.value })}><option value="">{t('assessments.selectTeacher')}</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>}<input type="date" className="w-full rounded-lg border border-slate-200 p-3 bg-transparent" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} /><Button type="submit" disabled={saving}>{saving ? t('assessments.creating') : t('assessments.createDraft')}</Button></form>}
-          {modal === 'submit' && <form onSubmit={handleSubmit} className="p-5 space-y-4"><div className="rounded-lg bg-slate-50 dark:bg-slate-800 p-4 text-sm text-slate-600 dark:text-slate-300">{selectedAssessment?.description || t('assessments.submitBelow')}</div><textarea required className="w-full rounded-lg border border-slate-200 p-3 bg-transparent" rows={8} placeholder={t('assessments.submissionPlaceholder')} value={submissionText} onChange={(e) => setSubmissionText(e.target.value)} /><Button type="submit" disabled={saving}>{saving ? t('assessments.submitting') : t('assessments.submitWork')}</Button></form>}
+          {modal === 'create' && <form onSubmit={handleCreate} className="p-5 space-y-4"><input required className="w-full rounded-lg border border-slate-200 p-3 bg-transparent" placeholder={t('assessments.titlePlaceholder')} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /><textarea className="w-full rounded-lg border border-slate-200 p-3 bg-transparent" rows={3} placeholder={t('assessments.descriptionPlaceholder')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /><div className="grid grid-cols-2 gap-3"><select className="rounded-lg border border-slate-200 p-3 bg-transparent" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>{types.map((type) => <option key={type} value={type}>{label(type, t)}</option>)}</select><input type="number" min="1" required className="rounded-lg border border-slate-200 p-3 bg-transparent" placeholder={t('assessments.maximumScore')} value={form.maximumScore} onChange={(e) => setForm({ ...form, maximumScore: e.target.value })} /></div><select required className="w-full rounded-lg border border-slate-200 p-3 bg-transparent" value={form.lesson} onChange={(e) => setForm({ ...form, lesson: e.target.value })}><option value="">{t('assessments.selectLesson')}</option>{lessons.map((l) => <option key={l.id} value={l.id}>{l.lesson_date} · {l.classroom_name} · {l.subject_name}</option>)}</select>{isAdmin && <select required className="w-full rounded-lg border border-slate-200 p-3 bg-transparent" value={form.teacher} onChange={(e) => setForm({ ...form, teacher: e.target.value })}><option value="">{t('assessments.selectTeacher')}</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>}<input type="date" className="w-full rounded-lg border border-slate-200 p-3 bg-transparent" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} /><label className="block text-sm font-semibold text-slate-600 dark:text-slate-300">Assignment instructions / resource file<input type="file" className="mt-2 block w-full text-sm" onChange={(e) => setAssignmentFile(e.target.files?.[0] || null)} /></label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.allowResubmission} onChange={(e) => setForm({ ...form, allowResubmission: e.target.checked })} />Allow students to resubmit before grading</label><Button type="submit" disabled={saving}>{saving ? t('assessments.creating') : t('assessments.createDraft')}</Button></form>}
+          {modal === 'submit' && <form onSubmit={handleSubmit} className="p-5 space-y-4"><div className="rounded-lg bg-slate-50 dark:bg-slate-800 p-4 text-sm text-slate-600 dark:text-slate-300">{selectedAssessment?.description || t('assessments.submitBelow')}{selectedAssessment?.assignment_file && <div className="mt-3"><a className="font-semibold text-brand-600 hover:underline" href={selectedAssessment.assignment_file} target="_blank" rel="noreferrer">Download teacher's assignment file</a></div>}</div>{submissions.find((s) => s.assessment === selectedAssessment?.id)?.submission_file && <a className="text-sm font-semibold text-brand-600 hover:underline" href={submissions.find((s) => s.assessment === selectedAssessment?.id)?.submission_file || undefined} target="_blank" rel="noreferrer">View your previous submission file</a>}<textarea className="w-full rounded-lg border border-slate-200 p-3 bg-transparent" rows={8} placeholder={t('assessments.submissionPlaceholder')} value={submissionText} onChange={(e) => setSubmissionText(e.target.value)} /><label className="block text-sm font-semibold text-slate-600 dark:text-slate-300">Upload your completed work<input type="file" className="mt-2 block w-full text-sm" onChange={(e) => setSubmissionFile(e.target.files?.[0] || null)} /></label>{submissionFile && <p className="text-xs text-slate-500">Selected: {submissionFile.name}</p>}<Button type="submit" disabled={saving}>{saving ? t('assessments.submitting') : t('assessments.submitWork')}</Button></form>}
           {modal === 'grade' && <form onSubmit={handleGrade} className="p-5 space-y-4"><div className="rounded-lg bg-slate-50 dark:bg-slate-800 p-4"><p className="font-semibold">{selectedSubmission?.student_name}</p><p className="text-sm text-slate-500 mt-2 whitespace-pre-wrap">{selectedSubmission?.submission_text || t('assessments.noText')}</p></div><label className="block text-sm font-semibold">{t('assessments.score')}<input required type="number" min="0" step="0.01" className="mt-1 w-full rounded-lg border border-slate-200 p-3 bg-transparent" value={score} onChange={(e) => setScore(e.target.value)} /></label><textarea className="w-full rounded-lg border border-slate-200 p-3 bg-transparent" rows={3} placeholder={t('assessments.criterionFeedback')} value={feedback} onChange={(e) => setFeedback(e.target.value)} /><textarea className="w-full rounded-lg border border-slate-200 p-3 bg-transparent" rows={4} placeholder={t('assessments.narrativeFeedback')} value={narrative} onChange={(e) => setNarrative(e.target.value)} /><Button type="submit" disabled={saving}>{saving ? t('assessments.publishing') : t('assessments.savePublishGrade')}</Button></form>}
         </div>
       </div>}
