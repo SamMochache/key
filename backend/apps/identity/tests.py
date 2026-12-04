@@ -238,3 +238,110 @@ class IdentityApiTests(APITestCase):
         event = AuditLog.objects.get(action="PASSWORD_CHANGED")
         self.assertEqual(event.actor_id, self.user.id)
         self.assertEqual(event.metadata, {"outcome": "success"})
+
+
+    def test_refresh_rotation_returns_a_new_token_and_blacklists_the_old_one(self):
+        pair = self.client.post(
+            reverse("token-obtain-pair"),
+            {"email": self.user.email, "password": self.password},
+            format="json",
+        )
+        old_refresh = pair.data["refresh"]
+
+        rotated = self.client.post(
+            reverse("token-refresh"),
+            {"refresh": old_refresh},
+            format="json",
+        )
+
+        self.assertEqual(rotated.status_code, status.HTTP_200_OK)
+        self.assertIn("access", rotated.data)
+        self.assertIn("refresh", rotated.data)
+        self.assertNotEqual(rotated.data["refresh"], old_refresh)
+
+        reused = self.client.post(
+            reverse("token-refresh"),
+            {"refresh": old_refresh},
+            format="json",
+        )
+        self.assertEqual(reused.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_logout_blacklists_the_presented_refresh_token(self):
+        pair = self.client.post(
+            reverse("token-obtain-pair"),
+            {"email": self.user.email, "password": self.password},
+            format="json",
+        )
+
+        logout = self.client.post(
+            reverse("logout"),
+            {"refresh": pair.data["refresh"]},
+            format="json",
+        )
+        refresh_after_logout = self.client.post(
+            reverse("token-refresh"),
+            {"refresh": pair.data["refresh"]},
+            format="json",
+        )
+
+        self.assertEqual(logout.status_code, status.HTTP_205_RESET_CONTENT)
+        self.assertEqual(refresh_after_logout.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_authenticated_user_cannot_revoke_another_users_refresh_token(self):
+        other_user = User.objects.create_user(
+            email="other-user@example.com",
+            password=self.password,
+            first_name="Other",
+            last_name="User",
+        )
+        other_pair = self.client.post(
+            reverse("token-obtain-pair"),
+            {"email": other_user.email, "password": self.password},
+            format="json",
+        )
+        own_pair = self.client.post(
+            reverse("token-obtain-pair"),
+            {"email": self.user.email, "password": self.password},
+            format="json",
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {own_pair.data['access']}")
+
+        response = self.client.post(
+            reverse("logout"),
+            {"refresh": other_pair.data["refresh"]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        still_valid = self.client.post(
+            reverse("token-refresh"),
+            {"refresh": other_pair.data["refresh"]},
+            format="json",
+        )
+        self.assertEqual(still_valid.status_code, status.HTTP_200_OK)
+
+
+    def test_password_change_revokes_all_existing_refresh_tokens(self):
+        pair = self.client.post(
+            reverse("token-obtain-pair"),
+            {"email": self.user.email, "password": self.password},
+            format="json",
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {pair.data['access']}")
+        changed = self.client.post(
+            reverse("change-password"),
+            {
+                "current_password": self.password,
+                "new_password": "Strong-new-password-789!",
+                "confirm_password": "Strong-new-password-789!",
+            },
+            format="json",
+        )
+        refreshed = self.client.post(
+            reverse("token-refresh"),
+            {"refresh": pair.data["refresh"]},
+            format="json",
+        )
+
+        self.assertEqual(changed.status_code, status.HTTP_200_OK)
+        self.assertEqual(refreshed.status_code, status.HTTP_401_UNAUTHORIZED)
