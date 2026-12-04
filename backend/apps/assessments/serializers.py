@@ -21,7 +21,7 @@ ALLOWED_ASSESSMENT_FILE_EXTENSIONS = {
 }
 OFFICE_OPEN_XML_EXTENSIONS = {".docx", ".pptx", ".xlsx"}
 OLE_OFFICE_EXTENSIONS = {".doc", ".ppt", ".xls"}
-OLE_FILE_SIGNATURE = b"\\xd0\\xcf\\x11\\xe0\\xa1\\xb1\\x1a\\xe1"
+OLE_FILE_SIGNATURE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 
 
 def validate_assessment_document(upload, field_name):
@@ -40,13 +40,13 @@ def validate_assessment_document(upload, field_name):
 
     if extension == ".pdf" and not header.startswith(b"%PDF-"):
         raise serializers.ValidationError({field_name: "The uploaded file is not a valid PDF document."})
-    if extension in OFFICE_OPEN_XML_EXTENSIONS and not header.startswith(b"PK\\x03\\x04"):
+    if extension in OFFICE_OPEN_XML_EXTENSIONS and not header.startswith(b"PK\x03\x04"):
         raise serializers.ValidationError({field_name: "The uploaded file does not match its Office document extension."})
     if extension in OLE_OFFICE_EXTENSIONS and not header.startswith(OLE_FILE_SIGNATURE):
         raise serializers.ValidationError({field_name: "The uploaded file does not match its Office document extension."})
     if extension == ".rtf" and not header.lstrip().startswith(b"{\\rtf"):
         raise serializers.ValidationError({field_name: "The uploaded file is not a valid RTF document."})
-    if extension in {".txt", ".csv"} and b"\\x00" in header:
+    if extension in {".txt", ".csv"} and b"\x00" in header:
         raise serializers.ValidationError({field_name: "Text and CSV uploads cannot contain binary data."})
 
     return upload
