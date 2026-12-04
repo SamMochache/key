@@ -6,6 +6,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.schools.models import School, SchoolAdministrator
+from apps.platform_admin.models import AuditLog
 from apps.teachers.models.department import Department
 from apps.teachers.models.teacher import Teacher
 from apps.lessons.views import is_admin as is_lesson_admin, is_platform_admin as is_lesson_platform_admin
@@ -188,3 +189,52 @@ class IdentityApiTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+    def test_successful_login_is_audited_without_recording_credentials_or_tokens(self):
+        response = self.client.post(
+            reverse("token-obtain-pair"),
+            {"email": self.user.email, "password": self.password},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        event = AuditLog.objects.get(action="AUTH_LOGIN_SUCCESS")
+        self.assertEqual(event.actor_id, self.user.id)
+        self.assertEqual(event.metadata, {"outcome": "success"})
+        self.assertIsNotNone(event.ip_address)
+        self.assertNotIn("access", event.metadata)
+        self.assertNotIn("refresh", event.metadata)
+
+    def test_failed_login_is_audited_without_storing_submitted_email(self):
+        response = self.client.post(
+            reverse("token-obtain-pair"),
+            {"email": self.user.email, "password": "wrong-password"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        event = AuditLog.objects.get(action="AUTH_LOGIN_FAILED")
+        self.assertIsNone(event.actor_id)
+        self.assertEqual(event.metadata, {
+            "outcome": "failure",
+            "reason_code": "invalid_credentials",
+        })
+        self.assertNotIn(self.user.email, str(event.metadata))
+
+    def test_password_change_is_audited(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.post(
+            reverse("change-password"),
+            {
+                "current_password": self.password,
+                "new_password": "Strong-new-password-456!",
+                "confirm_password": "Strong-new-password-456!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        event = AuditLog.objects.get(action="PASSWORD_CHANGED")
+        self.assertEqual(event.actor_id, self.user.id)
+        self.assertEqual(event.metadata, {"outcome": "success"})

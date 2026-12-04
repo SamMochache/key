@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 from core.models import BaseModel
@@ -38,6 +39,17 @@ class AuditLog(BaseModel):
     resource_type = models.CharField(max_length=100)
     resource_id = models.CharField(max_length=100, blank=True)
     metadata = models.JSONField(default=dict, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=512, blank=True)
+    request_id = models.CharField(max_length=100, blank=True)
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("Audit log records are immutable.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Audit log records cannot be deleted.")
 
     class Meta:
         db_table = "platform_audit_logs"
