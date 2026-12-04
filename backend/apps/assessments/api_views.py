@@ -172,19 +172,34 @@ class AssessmentSubmissionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewS
                 or enrollment.classroom_id != assessment.lesson_session.timetable_entry.classroom_id
             ):
                 raise PermissionDenied("You can only manage submissions for your own assessment and its classroom.")
-        serializer.save(submitted_by=self.request.user)
+        submission = serializer.save(submitted_by=self.request.user)
+        if role == UserRole.STUDENT:
+            self._mark_submitted(submission)
+
+    @staticmethod
+    def _mark_submitted(submission):
+        submission.status = SubmissionStatus.SUBMITTED
+        submission.submitted_at = timezone.now()
+        due_date = submission.assessment.due_date
+        submission.is_late = bool(due_date and timezone.localdate() > due_date)
+        submission.save(update_fields=["status", "submitted_at", "is_late", "updated_at"])
 
     def perform_update(self, serializer):
-        if get_user_role(self.request.user) == UserRole.STUDENT:
+        role = get_user_role(self.request.user)
+        if role == UserRole.STUDENT:
             submission = self.get_object()
             if submission.enrollment.student.user_id != self.request.user.id:
                 raise PermissionDenied("You can only edit your own submission.")
             if submission.status == SubmissionStatus.GRADED:
                 raise PermissionDenied("A graded submission cannot be edited.")
-        elif get_user_role(self.request.user) == UserRole.TEACHER:
+            if submission.status == SubmissionStatus.SUBMITTED and not submission.assessment.allow_resubmission:
+                raise PermissionDenied("This assessment does not allow resubmission.")
+        elif role == UserRole.TEACHER:
             if serializer.instance.assessment.teacher_id != self.request.user.teacher_profile.id:
                 raise PermissionDenied("You can only manage submissions for your own assessments.")
-        serializer.save()
+        submission = serializer.save()
+        if role == UserRole.STUDENT:
+            self._mark_submitted(submission)
 
 
 class RubricViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
