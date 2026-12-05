@@ -39,9 +39,9 @@ class SchoolViewSet(viewsets.ModelViewSet):
         # present. Resolve platform defaults only when the request omitted a
         # value, avoiding unnecessary database reads during institution setup.
         defaults = {}
-        if "country" not in serializer.validated_data:
+        if not serializer.validated_data.get("country"):
             defaults["country"] = _platform_setting("default_country", "Kenya")
-        if "timezone" not in serializer.validated_data:
+        if not serializer.validated_data.get("timezone"):
             defaults["timezone"] = _platform_setting(
                 "default_timezone", "Africa/Nairobi"
             )
