@@ -1,3 +1,5 @@
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from django.db import transaction
 from django.db.models import Q
 from rest_framework import status
@@ -209,21 +211,38 @@ class PlatformSettingsView(APIView):
                 {"detail": f"Unsupported settings: {', '.join(sorted(unknown))}."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        validated = {}
         for key, value in request.data.items():
-            setting, _ = PlatformSetting.objects.get_or_create(
-                key=key,
-                defaults={"value": DEFAULT_SETTINGS[key][0], "description": DEFAULT_SETTINGS[key][1]},
-            )
-            setting.value = value
-            setting.save(update_fields=["value", "updated_at"])
-            record_audit_event(
-                actor=request.user,
-                action="PLATFORM_SETTING_UPDATED",
-                resource_type="platform_setting",
-                resource_id=key,
-                metadata={"setting_key": key},
-                request=request,
-            )
+            if not isinstance(value, str) or not value.strip():
+                return Response({key: "A non-empty string is required."}, status=status.HTTP_400_BAD_REQUEST)
+            value = value.strip()
+            if key == "platform_name" and len(value) > 100:
+                return Response({key: "Platform name must be 100 characters or fewer."}, status=status.HTTP_400_BAD_REQUEST)
+            if key == "default_country" and len(value) > 100:
+                return Response({key: "Country must be 100 characters or fewer."}, status=status.HTTP_400_BAD_REQUEST)
+            if key == "default_timezone":
+                try:
+                    ZoneInfo(value)
+                except (ZoneInfoNotFoundError, ValueError):
+                    return Response({key: "Enter a valid IANA timezone, for example Africa/Nairobi."}, status=status.HTTP_400_BAD_REQUEST)
+            validated[key] = value
+
+        with transaction.atomic():
+            for key, value in validated.items():
+                setting, _ = PlatformSetting.objects.get_or_create(
+                    key=key,
+                    defaults={"value": DEFAULT_SETTINGS[key][0], "description": DEFAULT_SETTINGS[key][1]},
+                )
+                setting.value = value
+                setting.save(update_fields=["value", "updated_at"])
+                record_audit_event(
+                    actor=request.user,
+                    action="PLATFORM_SETTING_UPDATED",
+                    resource_type="platform_setting",
+                    resource_id=key,
+                    metadata={"setting_key": key},
+                    request=request,
+                )
         return self.get(request)
 
 
