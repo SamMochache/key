@@ -40,10 +40,12 @@ class AuditLog(BaseModel):
     resource_id = models.CharField(max_length=100, blank=True)
     metadata = models.JSONField(default=dict, blank=True)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
-    user_agent = models.CharField(max_length=512, blank=True)
+    user_agent = models.CharField(max_length=512, blank=True, default="")
     request_id = models.CharField(max_length=100, blank=True)
 
     def save(self, *args, **kwargs):
+        # Older callers and partially deployed workers may still pass None.
+        self.user_agent = str(self.user_agent or "")[:512]
         if not self._state.adding:
             raise ValidationError("Audit log records are immutable.")
         return super().save(*args, **kwargs)
