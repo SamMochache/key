@@ -10,7 +10,7 @@ from rest_framework.views import APIView
 
 from apps.platform_admin.audit import record_audit_event
 
-from .roles import get_user_role, get_user_school, is_platform_admin
+from .roles import get_user_role, get_user_school, is_institution_access_allowed, is_platform_admin
 
 
 class CurrentUserView(APIView):
@@ -112,6 +112,8 @@ class AuditedTokenObtainPairSerializer(TokenObtainPairSerializer):
         request = self.context.get("request")
         try:
             data = super().validate(attrs)
+            if not is_institution_access_allowed(self.user):
+                raise AuthenticationFailed("This institution is suspended. Contact the platform administrator.")
         except AuthenticationFailed:
             record_audit_event(
                 action="AUTH_LOGIN_FAILED",
