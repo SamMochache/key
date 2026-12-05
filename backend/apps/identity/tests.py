@@ -238,3 +238,41 @@ class IdentityApiTests(APITestCase):
         event = AuditLog.objects.get(action="PASSWORD_CHANGED")
         self.assertEqual(event.actor_id, self.user.id)
         self.assertEqual(event.metadata, {"outcome": "success"})
+
+
+    def test_suspended_institution_user_cannot_sign_in(self):
+        self.school.is_active = False
+        self.school.save(update_fields=["is_active"])
+        response = self.client.post(
+            reverse("token-obtain-pair"),
+            {"email": self.teacher_user.email, "password": self.password},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertIn("suspended", str(response.data).lower())
+
+    def test_existing_jwt_is_rejected_after_institution_is_suspended(self):
+        token_response = self.client.post(
+            reverse("token-obtain-pair"),
+            {"email": self.teacher_user.email, "password": self.password},
+            format="json",
+        )
+        self.assertEqual(token_response.status_code, status.HTTP_200_OK)
+        access = token_response.data["access"]
+
+        self.school.is_active = False
+        self.school.save(update_fields=["is_active"])
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        response = self.client.get(reverse("current-user"))
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_platform_admin_remains_authorized_when_institution_is_suspended(self):
+        self.school.is_active = False
+        self.school.save(update_fields=["is_active"])
+        self.client.force_authenticate(self.staff)
+
+        response = self.client.get(reverse("platform-summary"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
