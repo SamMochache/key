@@ -6,6 +6,7 @@ from rest_framework.test import APITestCase
 
 from apps.identity.models import User
 from apps.students.models import Student
+from apps.platform_admin.models import PlatformSetting
 
 from .models import School
 
@@ -132,3 +133,44 @@ class SchoolApiTests(APITestCase):
         response = self.client.get(self.me_url)
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+
+    def test_platform_defaults_are_applied_when_creating_institution(self):
+        PlatformSetting.objects.create(key="default_country", value="Germany")
+        PlatformSetting.objects.create(key="default_timezone", value="Europe/Berlin")
+        self.client.force_authenticate(self.admin)
+
+        response = self.client.post(
+            self.list_url,
+            {
+                "name": "Defaults Test School",
+                "short_name": "DEFAULTS",
+                "city": "Berlin",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["country"], "Germany")
+        self.assertEqual(response.data["timezone"], "Europe/Berlin")
+
+    def test_explicit_institution_country_and_timezone_override_platform_defaults(self):
+        PlatformSetting.objects.create(key="default_country", value="Germany")
+        PlatformSetting.objects.create(key="default_timezone", value="Europe/Berlin")
+        self.client.force_authenticate(self.admin)
+
+        response = self.client.post(
+            self.list_url,
+            {
+                "name": "Explicit Values School",
+                "short_name": "EXPLICIT",
+                "city": "Nairobi",
+                "country": "Kenya",
+                "timezone": "Africa/Nairobi",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["country"], "Kenya")
+        self.assertEqual(response.data["timezone"], "Africa/Nairobi")
