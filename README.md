@@ -1,931 +1,357 @@
-# KEY — Partner Institution Assessment Dashboard
+# KEY — School Management & Learning Evidence Platform
 
-> **Assessment, evidence, and curriculum-impact dashboard for STEMForge partner institutions.**
+KEY is a multi-institution school management and learning platform being developed for schools and education partners. It brings core school operations together with assessment, competency tracking, evidence collection, learner portfolios, and AI-assisted narrative reporting.
 
-KEY is the dashboard layer that sits downstream of STEMForge's curriculum-design and programme-delivery work. Its purpose is to help a partner institution move from **"we delivered the curriculum"** to **"we can demonstrate what learners experienced, what they can do, where they are growing, and where intervention is needed."**
+The goal is to give schools more than a record of marks: KEY should help teachers and school leaders understand what learners have achieved, what they can demonstrate, where they are progressing, and where additional support may be useful.
 
-This repository is currently a **frontend prototype / product foundation**. It contains the dashboard experience, reusable UI components, charts, role concepts, and representative data needed to validate the partner-institution workflow before the persistence/API layer is introduced.
-
----
-
-## Table of Contents
-
-1. [What KEY Is](#what-key-is)
-2. [Where KEY Fits in the STEMForge Ecosystem](#where-key-fits-in-the-stemforge-ecosystem)
-3. [The Core Problem](#the-core-problem)
-4. [Product Philosophy](#product-philosophy)
-5. [Current Repository Status](#current-repository-status)
-6. [Current Assessment Workflow](#current-assessment-workflow)
-7. [End-to-End KEY Flow](#end-to-end-key-flow)
-8. [Repository Architecture](#repository-architecture)
-9. [Assessment Rubric Model](#assessment-rubric-model)
-10. [Data Flow Today](#data-flow-today)
-11. [Future Production Data Flow](#future-production-data-flow)
-12. [Roles and Permissions](#roles-and-permissions)
-13. [What Is Working](#what-is-working)
-14. [What Is Still Prototype-Only](#what-is-still-prototype-only)
-15. [Recommended Production Roadmap](#recommended-production-roadmap)
-16. [Development Principles](#development-principles)
-17. [Getting Started](#getting-started)
-18. [Testing Checklist](#testing-checklist)
-19. [Relationship to STEMForge](#relationship-to-stemforge)
-20. [License](#license)
+> **Product principle:** recorded facts and observable evidence should drive assessment and reporting. AI can help communicate those facts, but teachers remain responsible for reviewing and approving learner reports.
 
 ---
 
-## What KEY Is
+## Table of contents
 
-**KEY** is intended to become the operational assessment and learning-evidence dashboard used by institutions that partner with STEMForge.
-
-The central idea is simple:
-
-```text
-STEMForge designs and delivers the learning experience
-                    ↓
-Partner institution implements the curriculum
-                    ↓
-Teachers / facilitators collect evidence
-                    ↓
-KEY records and organises assessment evidence
-                    ↓
-KEY turns evidence into learner + class insights
-                    ↓
-Institution identifies strengths, gaps, and interventions
-                    ↓
-STEMForge + institution improve the programme
-```
-
-KEY therefore should not be treated as a generic school-management system. Its strongest product identity is **learning evidence + competency assessment + programme impact**.
+1. [Product overview](#product-overview)
+2. [Core capabilities](#core-capabilities)
+3. [Evidence and assessment](#evidence-and-assessment)
+4. [Learner portfolios](#learner-portfolios)
+5. [AI-assisted narrative reports](#ai-assisted-narrative-reports)
+6. [Technology and architecture](#technology-and-architecture)
+7. [Multi-institution design](#multi-institution-design)
+8. [Future improvements](#future-improvements)
+9. [Development and deployment](#development-and-deployment)
+10. [Quality, security, and operational considerations](#quality-security-and-operational-considerations)
 
 ---
 
-## Where KEY Fits in the STEMForge Ecosystem
+## Product overview
 
-STEMForge is being positioned as a B2B EdTech/STEM partner rather than simply a course catalogue. The curriculum is the intervention; KEY is the measurement and feedback layer around that intervention.
+KEY is designed for schools that need a connected view of their academic and operational activities. It supports institution-level administration and day-to-day teaching workflows while giving learners a record of their progress.
 
-A useful conceptual split is:
+The platform brings together:
 
-| Layer | Responsibility |
+- Institution and user administration
+- Learner, teacher, parent, and classroom records
+- Academic years, terms, curricula, subjects, and enrolment
+- Timetables, lessons, and attendance
+- Assessments, rubrics, submissions, and grading
+- Competency evaluations and evidence
+- Learner portfolios and portfolio artifacts
+- Assignments and student submissions
+- Behaviour and related learner records
+- AI-assisted learner narrative reports
+- Institution-level administration and reporting
+
+The exact modules and permissions available to a user depend on their role and institution.
+
+## Core capabilities
+
+### School operations
+
+KEY includes workflows for managing institutions, learners, teachers, parents, classrooms, enrolments, academic periods, and related school records.
+
+### Teaching and learning
+
+The platform supports academic structures and teaching workflows such as subjects, curricula, lessons, timetables, assignments, assessments, and student submissions.
+
+### Assessment and competency tracking
+
+Teachers can assess learner work and record results against assessment criteria and competencies. Published assessment results and competency evaluations can contribute to learner progress reporting.
+
+### Evidence collection
+
+Evidence records provide supporting context for assessment submissions. Evidence may include a description, a URL, or an uploaded file, depending on the record and configured storage.
+
+### Learner portfolios
+
+A learner portfolio is a longer-term collection of work and achievements. It can contain projects, artwork, photographs, videos, audio, certificates, observations, presentations, assessment-related items, and other work, with supporting artifacts.
+
+### AI-assisted narrative reports
+
+KEY can assemble selected learner information and send it to a configured AI provider to draft a structured progress narrative. Reports are saved in KEY and are intended for teacher review and editing before publication.
+
+### Language support
+
+The frontend includes English and Korean language selection. Translation coverage and the language of all generated content should continue to be validated as the platform evolves.
+
+---
+
+## Evidence and assessment
+
+Evidence and assessment are related, but they serve different purposes.
+
+- **Assessment** records how a learner performed against an assessment or rubric.
+- **Evidence** records supporting material or an observation that helps explain or substantiate that assessment.
+
+For example, a learner may receive a competency rating for problem-solving. An evidence record could describe how the learner tested several bridge designs, identified a weakness, and revised the structure. A photograph, document, or link may be attached to support the observation.
+
+In the current workflow, evidence is associated with an assessment submission. The evidence interface allows staff to record a type, title, description, and optional URL or file, and to view evidence associated with submissions.
+
+Evidence should help answer:
+
+- What did the learner actually do?
+- What was observed or produced?
+- Which assessment or submission does it support?
+- What competency or learning outcome does it help demonstrate?
+
+Evidence is not necessarily a mark. Its value is in making assessment more understandable and defensible.
+
+---
+
+## Learner portfolios
+
+A portfolio is the learner's broader learning record over time. It is not simply another assessment result.
+
+The current portfolio structure has three important concepts:
+
+1. **Portfolio** — the learner's overall portfolio record and summary.
+2. **Portfolio item** — an individual entry, such as a project, artwork, certificate, observation, presentation, video, or assessment-related item.
+3. **Artifact** — a file attached to a portfolio item, such as a photograph or document.
+
+A portfolio item can optionally be linked to an assessment submission. Staff can create portfolio items, add descriptions and dates, and attach artifacts. Learners can access their own portfolio according to the permissions implemented for their role.
+
+### Evidence versus portfolio
+
+| Evidence | Portfolio |
 |---|---|
-| **STEMForge** | Programme design, curriculum design, STEM learning experiences, implementation support |
-| **Partner Institution** | Learner enrolment, delivery environment, teachers/facilitators, local academic context |
-| **KEY** | Assessment capture, evidence, competency profiles, progress monitoring, reporting |
-| **Institution leadership** | Decisions based on the evidence |
+| Supports a particular assessment submission | Captures a broader learning journey |
+| Often describes an observation or proof of performance | Contains individual work and achievement entries |
+| Can include a URL or uploaded file | Can include one or more attached artifacts |
+| Helps explain an assessment | Helps show development over time |
 
-This separation keeps KEY focused. The dashboard should answer questions such as:
-
-- What was taught?
-- Who participated?
-- What evidence was collected?
-- Which competencies are developing?
-- Which learners need additional support?
-- Which classes or cohorts are progressing?
-- Is the programme producing the intended learning outcomes?
-- What should the institution or STEMForge change next?
+**Current implementation note:** evidence and portfolio are separate records. Creating an evidence record does not automatically create a portfolio item. Portfolio items can optionally link to assessment submissions, but evidence is not yet automatically promoted into a portfolio. Avoid uploading duplicate files where a future shared-artifact workflow can safely reference the same stored object.
 
 ---
 
-## The Core Problem
+## AI-assisted narrative reports
 
-A curriculum can be beautifully designed and still be difficult for a partner institution to evaluate consistently.
+KEY's AI reporting feature is designed to help teachers turn structured school records into a readable learner progress narrative. It is an assistant for drafting, not an autonomous evaluator.
 
-Traditional reporting often reduces learning to:
+### Current report inputs
 
-- attendance,
-- assignment completion,
-- marks,
-- exam results.
+The current narrative-report implementation builds a structured set of facts for the selected learner and academic period. The facts currently include:
 
-Those metrics are useful, but they do not fully represent project-based, practical, competency-oriented STEM learning.
+- **Learner and period:** first name, admission number, class, stage, academic year, and term.
+- **Assessment:** count of published results and average percentage.
+- **Attendance:** number of recorded sessions and attendance percentage.
+- **Competencies:** competency names, number of published observations, highest recorded level, and average level.
+- **Portfolio:** number of portfolio items and number of attached artifacts in the selected academic-year date range.
 
-KEY is being built around a broader evidence model:
+The current implementation does **not** send the actual contents of uploaded evidence files, photographs, videos, or documents to the AI model. It also does not yet send detailed portfolio item descriptions; it currently sends portfolio and artifact counts. Therefore, the generated narrative cannot reliably describe the contents of a particular project unless those facts are included in the supplied structured data.
 
-```text
-Participation
-    +
-Observation
-    +
-Practical work
-    +
-Projects
-    +
-Competency rubric
-    +
-Teacher evidence
-    +
-Progress over time
-    =
-Learning picture
-```
+The report prompt instructs the provider to use only supplied facts, avoid inventing results or personal details, avoid diagnosing learners, and produce a concise, growth-focused narrative.
 
-The dashboard should make that picture understandable to teachers and decision-makers without forcing them to become data analysts.
+### Generated report structure
 
----
+The AI is asked to return five sections:
 
-## Product Philosophy
+- Summary
+- Strengths
+- Development areas
+- Next steps
+- Teacher note
 
-### 1. Measure growth, not only marks
+Generated reports are stored with their source-data snapshot, model identifier, generation status fields, and review/publication metadata. The report workflow supports a draft/review/publish lifecycle. A teacher or authorised staff member must review the narrative and correct it where necessary before it is treated as an official school report.
 
-The current dashboard already expresses this idea in the Assessments page: growth is represented through observations, practical work, competencies, and progress rather than marks alone.
+### AI provider configuration
 
-### 2. Evidence should explain a score
+The backend currently supports provider configuration through environment variables:
 
-A competency level without evidence is weak. A future production assessment should therefore associate a selected level with observable evidence, comments, artefacts, or project submissions.
+- `AI_REPORT_PROVIDER` — selects the configured provider; Gemini is the default when unset.
+- `GEMINI_API_KEY` and `GEMINI_AI_REPORT_MODEL` — Gemini credentials and model selection.
+- `OPENAI_API_KEY` and `OPENAI_AI_REPORT_MODEL` — OpenAI credentials and model selection.
 
-### 3. Curriculum outcomes should drive the rubric
+Keep provider keys in backend environment configuration. Never expose them in frontend code or commit them to the repository. Provider choice should account for latency, cost, rate limits, data handling, and the school's privacy requirements.
 
-The rubric should ultimately be configurable against the curriculum a partner is implementing. The UI should not hard-code one school's entire academic model.
+### Current performance limitation
 
-### 4. Keep the dashboard decision-oriented
+The current narrative-generation endpoint processes a report request synchronously: it gathers the learner's facts, calls the AI provider, waits for the response, and then saves the report. The provider request has a 45-second timeout. The current interface/API flow is therefore not yet a scalable class-wide batch-generation system.
 
-The purpose of a chart is not to display data simply because it exists. It should help someone decide what to do next.
-
-### 5. Preserve the existing UI architecture
-
-The current repository already has reusable components for cards, badges, page headers, statistics, charts, and data/types. The assessment work extends that architecture rather than replacing it.
+For a school with 500–1,000 learners, multiple teachers generating reports concurrently could lead to provider rate limits, long waits, failed requests, API costs, or web-request timeouts. Scaling this workflow requires background processing and controlled concurrency; simply sending all requests at once is not a safe solution.
 
 ---
 
-## Current Repository Status
+## Technology and architecture
 
-The repository currently behaves as a **frontend prototype with local/mock data**.
+KEY uses a web frontend, a Django backend, and PostgreSQL persistence.
 
-The existing application already contains a dashboard shell and reusable UI architecture. The assessment area has now been extended on the feature branch to demonstrate the intended partner assessment workflow without restructuring the application.
-
-### Assessment work completed in this branch
-
-- Added a partner assessment workspace.
-- Added learner selection.
-- Added assessment-period selection.
-- Added learning-area selection.
-- Added a four-level competency rubric.
-- Added selectable competency scores.
-- Added observable-evidence guidance for each competency.
-- Added evidence/observation notes.
-- Added draft/completed assessment state in the UI.
-- Added an assessment summary with percentage and competency band.
-- Added per-competency progress indicators.
-- Retained the existing assignments/projects area.
-- Retained the learning-outcome distribution.
-- Retained the competency radar visualisation.
-- Added explanatory code comments so the prototype's intended production seams are easier to follow.
-
-> **Important:** the current save actions are intentionally local UI state. They do not yet persist assessments to a backend database.
-
----
-
-## Current Assessment Workflow
-
-The current Assessments page follows this sequence:
-
-### Step 1 — Choose the learner
-
-The assessor selects an enrolled learner from the existing student data.
-
-### Step 2 — Choose the assessment context
-
-The assessor selects:
-
-- assessment period,
-- curriculum / learning area.
-
-This is important because the same learner may be assessed against different curriculum outcomes over time.
-
-### Step 3 — Score competencies
-
-The assessor evaluates each competency using four levels:
-
-| Level | Meaning |
+| Layer | Technology |
 |---|---|
-| **1 — Emerging** | Beginning to demonstrate the competency with guidance. |
-| **2 — Developing** | Demonstrates the competency inconsistently and benefits from support. |
-| **3 — Secure** | Demonstrates the competency independently and consistently. |
-| **4 — Mastered** | Applies the competency confidently and transfers it to new situations. |
+| Frontend | React, TypeScript, Vite |
+| Backend | Python, Django, Django REST Framework |
+| Database | PostgreSQL (Neon in the current deployment) |
+| Hosting | Vercel deployments for the frontend and backend |
+| AI narrative generation | Configurable Gemini or OpenAI API integration |
+| Language interface | English and Korean frontend translations |
 
-The current competencies are:
+The repository is organised around backend domain apps and a frontend application. Backend apps cover areas such as identity, schools, academics, students, teachers, enrolment, attendance, assessments, portfolio, timetables, communication, notifications, parents, and platform administration.
 
-- Communication
-- Creativity
-- Critical Thinking
-- Collaboration
-- Independence
-- Application & Transfer
-
-These are currently representative dashboard data, not yet a backend-configurable institutional rubric.
-
-### Step 4 — Add evidence
-
-The assessor records an observation describing what the learner actually did.
-
-For example:
-
-```text
-During the bridge challenge, the learner tested three designs,
-explained why the second failed, and independently revised the structure.
-```
-
-This is the bridge between a numeric level and defensible assessment evidence.
-
-### Step 5 — Review the learner summary
-
-The dashboard calculates:
-
-- average rubric score,
-- percentage equivalent,
-- overall performance band,
-- per-competency progress,
-- evidence status.
-
-### Step 6 — Save as draft or complete
-
-The current prototype supports the conceptual distinction between a draft assessment and a completed assessment.
-
-In production, this should become a persisted assessment lifecycle with audit history rather than a simple local state change.
+The frontend communicates with the backend through API modules. Authentication, role checks, institution scoping, and data validation must be enforced on the backend; frontend visibility alone is not an access-control boundary.
 
 ---
 
-## End-to-End KEY Flow
+## Multi-institution design
 
-The larger product flow should eventually look like this:
+KEY is intended to serve multiple independent institutions from one application.
 
-```text
-┌───────────────────────────────┐
-│ STEMForge Curriculum Design   │
-│ Outcomes / competencies       │
-│ Projects / learning activities│
-└───────────────┬───────────────┘
-                │
-                ▼
-┌───────────────────────────────┐
-│ Partner Programme Setup       │
-│ Institution / classes /       │
-│ learners / facilitators       │
-└───────────────┬───────────────┘
-                │
-                ▼
-┌───────────────────────────────┐
-│ Curriculum Delivery           │
-│ Lessons / projects / practical │
-│ activities / observations     │
-└───────────────┬───────────────┘
-                │
-                ▼
-┌───────────────────────────────┐
-│ Evidence Collection            │
-│ Rubric levels + notes +        │
-│ submissions + observations     │
-└───────────────┬───────────────┘
-                │
-                ▼
-┌───────────────────────────────┐
-│ KEY Assessment Engine          │
-│ Scores / outcomes / trends /   │
-│ learner competency profiles    │
-└───────────────┬───────────────┘
-                │
-        ┌───────┴────────┐
-        ▼                ▼
-┌──────────────┐  ┌────────────────┐
-│ Learner View │  │ Class / Cohort │
-│              │  │ View           │
-└──────┬───────┘  └───────┬────────┘
-       │                  │
-       └────────┬─────────┘
-                ▼
-┌───────────────────────────────┐
-│ Institution Insights          │
-│ Strengths / gaps / trends /   │
-│ intervention opportunities    │
-└───────────────┬───────────────┘
-                │
-                ▼
-┌───────────────────────────────┐
-│ Programme Improvement         │
-│ Curriculum refinement +       │
-│ facilitator support + impact  │
-└───────────────────────────────┘
-```
+Each institution's users, learners, classes, academic records, assessments, evidence, portfolios, and reports must remain isolated from other institutions. Users should only access the records permitted by their role and institutional assignment.
 
-### The important distinction
+The application layer includes institution-aware access controls. Database-level PostgreSQL Row Level Security (RLS) is a separate hardening task and should not be described as enabled merely because an RLS design has been documented. Any production RLS rollout must account for database roles, connection pooling, transaction-scoped tenant context, background jobs, platform administrators, and global/shared records.
 
-KEY is not simply storing scores.
-
-It should eventually create a **feedback loop**:
-
-```text
-Curriculum → Delivery → Evidence → Assessment → Insight → Improvement
-     ↑                                                   │
-     └───────────────────────────────────────────────────┘
-```
-
-That feedback loop is what makes the project strategically useful to STEMForge.
+Background workers must apply the same tenant and permission checks as normal API requests. A queued job must never be trusted solely because it was created by the application.
 
 ---
 
-## Repository Architecture
+## Future improvements
 
-The existing structure should be preserved.
+The following items capture the product and engineering improvements identified for the next stages of KEY. They are planned improvements, not claims that the functionality is already implemented.
 
-A simplified view of the frontend is:
+### 1. Connect evidence and portfolios
 
-```text
-key/
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── charts/
-│   │   │   └── ui/
-│   │   ├── lib/
-│   │   │   ├── data.ts
-│   │   │   └── types.ts
-│   │   ├── pages/
-│   │   │   └── Assessments.tsx
-│   │   └── ...
-│   └── ...
-└── README.md
-```
+- Allow a teacher to promote a selected evidence record into a learner's portfolio.
+- Reuse the existing stored artifact where safe, rather than requiring the teacher to upload the same file twice.
+- Let teachers review and approve which evidence becomes part of the learner's visible portfolio.
+- Support a hybrid workflow: suggest relevant assessment evidence and project work automatically, but require teacher approval before adding it to the portfolio or exposing it to parents.
+- Improve links between portfolio entries, assessment submissions, competencies, and learning outcomes.
+- Provide a clear chronological learner learning journey.
 
-### `components/ui/`
+### 2. Make AI reports more evidence-aware
 
-Reusable interface primitives such as cards, badges, buttons, page headers, and statistic cards.
+- Include relevant teacher-written evidence descriptions in the report context.
+- Include selected portfolio item titles and descriptions, rather than sending only portfolio/artifact counts.
+- Where appropriate, include the competencies and assessment criteria demonstrated by each selected item.
+- Keep source references so a teacher can trace a narrative statement back to the underlying assessment, observation, or portfolio item.
+- Do not send every uploaded image, video, or document to the model by default. Start with structured, teacher-authored descriptions and selected metadata; consider media analysis only as a separately consented and controlled capability.
+- Preserve the rule that AI must not invent facts, diagnoses, marks, or learner characteristics.
+- Make the teacher review and editing step mandatory before publication.
 
-The assessment page uses these rather than introducing a parallel design system.
+### 3. Correct and strengthen reporting-period data
 
-### `components/charts/`
+- Ensure assessment results, attendance, competency evaluations, observations, and portfolio items are filtered to the exact academic year and term being reported.
+- Review the current report context builder: attendance and competency queries need explicit period scoping, and portfolio records currently use academic-year dates rather than a term-specific filter.
+- Define how to handle missing data, transferred learners, partial terms, and learners with multiple enrolment records.
+- Add tests that prove a report cannot accidentally include records from another term, academic year, or institution.
+- Store a reproducible source-data snapshot for each generated report.
 
-Reusable visualisations. `CompetencyRadarChart` is already present and is used by the assessment dashboard to show a high-level competency profile. fileciteturn40file0L2-L2
+### 4. Introduce asynchronous AI report generation
 
-### `lib/data.ts`
+Move report generation out of the synchronous web request path and into a background-job architecture.
 
-The current source of representative dashboard data. It includes users/roles, students, classes, assignments, trends, competencies, and comparison data. fileciteturn41file0L2-L2
+A possible implementation is:
 
-In a production implementation, this is the layer that should gradually be replaced or supplemented by API-backed data without forcing a rewrite of the UI components.
+- Django API to validate and create generation jobs.
+- Redis as a queue/broker, subject to deployment and operational evaluation.
+- Celery workers to process report jobs outside the web request.
+- PostgreSQL records to track pending, processing, completed, and failed jobs.
+- A frontend progress view showing class totals, completed reports, pending reports, and failures.
+- Retry controls for transient provider errors and rate limits.
 
-### `lib/types.ts`
+The teacher should be able to request reports for a class or selected group, leave the page, and return later to review completed drafts.
 
-The type definitions provide the domain vocabulary used by the frontend. This should remain the contract between the UI and the future API/data layer.
+### 5. Control concurrency and provider usage
 
-### `pages/Assessments.tsx`
+- Start with a conservative worker/concurrency limit and tune it using real latency, throughput, provider quotas, and cost measurements.
+- Respect provider rate limits; use bounded concurrency rather than sending hundreds or thousands of requests simultaneously.
+- Add exponential backoff and retry handling for temporary failures, with a maximum retry count.
+- Avoid duplicate jobs for the same learner, academic year, and term while a generation is already pending or processing.
+- Add idempotency so repeated clicks do not create unnecessary provider calls.
+- Cache or reuse a report when its relevant source data and prompt version have not changed; allow authorised users to explicitly regenerate when needed.
+- Record model, prompt version, input/output token usage, duration, status, and error details for monitoring and cost control.
+- Evaluate fast, cost-effective models for short structured narratives rather than automatically using the largest available model.
 
-This is the partner assessment workspace. The feature branch extends the existing page instead of creating a separate assessment application.
+### 6. Add class-wide and bulk report workflows
 
----
+- Allow authorised teachers to select a class, academic year, and term and request reports for eligible learners.
+- Check teacher-to-class assignments and institution access for every learner in the batch.
+- Display per-learner generation status and make failed reports individually retryable.
+- Allow teachers to review reports individually before publishing.
+- Prevent batch processing from publishing reports automatically.
+- Provide administrators with institution-level progress and usage visibility without exposing records outside their permissions.
 
-## Assessment Rubric Model
+### 7. Improve AI reliability, privacy, and governance
 
-The current rubric deliberately uses **descriptive performance bands** rather than pretending that every competency can be reduced to an exam mark.
+- Minimise the personal data sent to external AI providers.
+- Document provider data handling, retention, and applicable school consent requirements.
+- Keep API keys server-side and rotate them when required.
+- Provide institution-level controls for enabling AI reports and selecting an approved provider/model.
+- Log who requested, edited, reviewed, and published each report.
+- Preserve source snapshots and report history for auditability.
+- Test prompt-injection risks in learner-submitted text and uploaded content before including any such content in AI context.
+- Never allow AI output to change marks, competency levels, attendance records, or official learner records automatically.
 
-### Rubric entity concept
+### 8. Complete platform security and operational hardening
 
-The eventual backend model should conceptually resemble:
-
-```text
-Assessment
-├── learner
-├── institution
-├── class / cohort
-├── curriculum
-├── learning_area
-├── assessment_period
-├── assessor
-├── status
-├── evidence / general notes
-└── assessment_items[]
-      ├── competency
-      ├── level
-      ├── evidence
-      └── timestamp
-```
-
-This is a conceptual model only. It does **not** require changing the current frontend structure yet.
-
-### Why evidence belongs beside the level
-
-Consider:
-
-```text
-Critical Thinking = Secure
-```
-
-That statement becomes much more useful when the institution can also see:
-
-```text
-Evidence:
-Learner compared three possible bridge designs,
-identified the structural weakness in one design,
-and revised the design after testing.
-```
-
-This gives leadership a basis for understanding the result and gives the next facilitator a basis for planning intervention.
+- Implement and verify PostgreSQL RLS where appropriate, using least-privilege database roles and safe transaction-scoped tenant context.
+- Complete sensitive-data audit logging.
+- Continue authentication and token hardening.
+- Configure private object storage and authorised file access for learner uploads.
+- Expand cross-institution isolation and role-permission regression tests.
+- Ensure CI actually runs backend tests, frontend checks, and production builds.
+- Add monitoring for API errors, background-job failures, AI provider latency, rate limits, and storage failures.
+- Test backup and restore procedures before relying on the platform for school operations.
 
 ---
 
-## Data Flow Today
+## Development and deployment
 
-At the moment, the flow is intentionally lightweight:
-
-```text
-React component
-      ↓
-Local component state
-      ↓
-Derived assessment summary
-      ↓
-Rendered dashboard
-```
-
-The assessment page calculates its summary from the selected rubric values rather than storing a duplicated summary object. This keeps the prototype internally consistent while the user changes scores.
-
-The existing repository also contains representative students, classes, assignments, competency data, and trends in `lib/data.ts`. fileciteturn41file0L2-L2
-
-### What does NOT happen yet
-
-There is currently no demonstrated persistent workflow for:
-
-```text
-React
-  ↓
-HTTP API
-  ↓
-Authentication / authorisation
-  ↓
-Database
-  ↓
-Assessment record
-  ↓
-Audit trail
-```
-
-The README therefore intentionally describes the assessment page as a prototype rather than claiming backend persistence that is not present.
-
----
-
-## Future Production Data Flow
-
-When the backend is introduced, the intended flow should become:
-
-```text
-Teacher / Facilitator
-        │
-        ▼
-KEY Frontend
-        │
-        │ HTTPS / authenticated API request
-        ▼
-API / Backend
-        │
-        ├── Validate user permission
-        ├── Validate learner + curriculum
-        ├── Validate rubric level
-        ├── Store evidence
-        └── Create audit event
-        │
-        ▼
-PostgreSQL / persistence layer
-        │
-        ▼
-Analytics / aggregation layer
-        │
-        ▼
-KEY Dashboard
-```
-
-The important architectural principle is that the frontend should not become responsible for deciding whether a user is authorised to assess a learner. That belongs to the backend.
-
----
-
-## Roles and Permissions
-
-The current data model already recognises multiple roles including administrator, principal, teacher, parent, and student. fileciteturn41file0L2-L2
-
-For the production assessment workflow, those roles should have different capabilities.
-
-| Role | Likely assessment responsibility |
-|---|---|
-| **Administrator** | Institution configuration, users, programmes, reporting |
-| **Principal / Leadership** | Institution-wide insight, approval, reporting |
-| **Teacher / Facilitator** | Create observations and assessments for assigned learners |
-| **Parent** | View permitted learner progress and evidence |
-| **Student** | View appropriate personal progress and feedback |
-| **STEMForge Programme Team** | Programme-level monitoring and curriculum impact, subject to partner permissions |
-
-These are product recommendations for the eventual backend, not claims that the current prototype enforces all of these permissions.
-
----
-
-## What Is Working
-
-Based on the repository structure and current implementation, the following pieces are already strong foundations:
-
-### UI architecture
-
-The page is built from reusable `Card`, `CardHeader`, `StatCard`, `Badge`, `Button`, and chart components. This is preferable to embedding an entirely separate UI architecture into the assessment page.
-
-### Existing visual language
-
-The assessment workspace uses the existing dashboard styling, spacing, typography, cards, badges, and chart conventions rather than introducing a new visual system.
-
-### Existing data vocabulary
-
-The repository already models students, classes, roles, assignments, learning trends, and competencies. fileciteturn41file0L2-L2
-
-### Assessment interaction
-
-The feature branch demonstrates the important interaction loop:
-
-```text
-Select learner
-   ↓
-Select context
-   ↓
-Select competency levels
-   ↓
-Record evidence
-   ↓
-Review summary
-   ↓
-Save draft / complete
-```
-
-### Separation of concerns
-
-The existing chart implementation remains reusable. The assessment page consumes the competency radar instead of duplicating chart implementation details. fileciteturn40file0L2-L2
-
----
-
-## What Is Still Prototype-Only
-
-This is the most important section to keep in mind while developing KEY.
-
-### 1. Data persistence
-
-Assessment changes currently live in React state. Refreshing the page should not be treated as a persistent save.
-
-### 2. Authentication
-
-The repository contains role concepts, but the assessment workflow should eventually be protected by real authentication and backend authorisation.
-
-### 3. Multi-tenancy
-
-A B2B partner product needs strong institution boundaries:
-
-```text
-Institution A
-  ├── users
-  ├── learners
-  ├── classes
-  └── assessments
-
-Institution B
-  ├── users
-  ├── learners
-  ├── classes
-  └── assessments
-```
-
-One institution must never be able to access another institution's learner or assessment records.
-
-### 4. Configurable rubrics
-
-The current competency list is representative. Production KEY should allow a curriculum/programme to define its own assessment criteria while retaining reusable competency frameworks where appropriate.
-
-### 5. Evidence attachments
-
-The prototype accepts written evidence. A mature system may eventually support links or attachments for project artefacts, photographs, documents, or other evidence where appropriate and consented.
-
-### 6. Audit history
-
-Assessment changes should be traceable. A completed assessment should not silently change without an audit event or revision history.
-
-### 7. Reporting
-
-The current charts are representative dashboard visuals. Production reporting should calculate results from actual assessment records rather than static arrays.
-
----
-
-## Recommended Production Roadmap
-
-Do not rewrite the current frontend structure to accomplish this. Build outward from it.
-
-### Phase 1 — Stabilise the assessment UX
-
-- Validate learner selection.
-- Validate assessment context.
-- Validate rubric interaction.
-- Make evidence required before completion where appropriate.
-- Add clear validation/error states.
-- Add loading/saving states when API integration begins.
-- Test desktop and mobile layouts.
-
-### Phase 2 — Define the domain model
-
-Establish backend entities for:
-
-- Institution
-- Programme
-- Curriculum
-- Learning Area
-- Outcome
-- Competency
-- Rubric
-- Rubric Level
-- Learner
-- Class/Cohort
-- Assessment
-- Assessment Item
-- Evidence
-- Assessor
-
-The exact schema should be decided alongside the final product requirements rather than prematurely duplicating the frontend state shape.
-
-### Phase 3 — API integration
-
-Introduce authenticated endpoints for:
-
-```text
-GET    learners
-GET    programmes
-GET    rubrics
-POST   assessments
-GET    assessments/:id
-PATCH  assessments/:id
-POST   assessments/:id/complete
-GET    learners/:id/progress
-GET    classes/:id/analytics
-```
-
-These endpoint names are a planning model, not an existing API contract.
-
-### Phase 4 — Assessment lifecycle
-
-Move from:
-
-```text
-Draft → Complete
-```
-
-toward a controlled lifecycle such as:
-
-```text
-Draft
-  ↓
-Submitted
-  ↓
-Reviewed
-  ↓
-Finalised
-  ↓
-Archived
-```
-
-Whether all stages are necessary should be determined by the partner institution's operating model.
-
-### Phase 5 — Institution analytics
-
-Build analytics around real evidence:
-
-- learner growth,
-- competency distribution,
-- class comparison,
-- programme outcomes,
-- assessment completion,
-- intervention candidates,
-- longitudinal progress.
-
-### Phase 6 — Reporting
-
-Provide institution-friendly reports such as:
-
-- learner progress report,
-- class competency report,
-- programme impact report,
-- curriculum outcome report,
-- assessment completion report.
-
-### Phase 7 — STEMForge feedback loop
-
-The most strategic stage is connecting assessment insight back to programme improvement:
-
-```text
-KEY identifies a recurring weakness
-             ↓
-STEMForge reviews evidence
-             ↓
-Curriculum / facilitator support is adjusted
-             ↓
-Partner implements change
-             ↓
-KEY measures the next cycle
-```
-
----
-
-## Development Principles
-
-### Do not change the existing structure without a reason
-
-The current repository already has a useful component architecture. New functionality should fit into it.
-
-### Prefer reusable components
-
-If a control or presentation pattern appears in multiple pages, promote it into the existing UI component layer instead of creating one-off implementations.
-
-### Keep domain logic understandable
-
-Comments should explain **why** a piece of assessment logic exists, especially where a future API/database boundary is being represented by local prototype state.
-
-### Avoid fake persistence
-
-A button saying "Save" should eventually save to a backend. Until then, the code should make it obvious that the current implementation is a prototype.
-
-### Evidence over unsupported claims
-
-The dashboard should distinguish between:
-
-- observed evidence,
-- calculated metrics,
-- inferred insights,
-- recommendations.
-
-### Privacy by design
-
-Learner assessment information is sensitive institutional data. Production implementation should use least-privilege access, institution isolation, secure authentication, auditability, and appropriate retention policies.
-
----
-
-## Getting Started
-
-### 1. Clone the repository
+### Repository
 
 ```bash
 git clone https://github.com/SamMochache/key.git
 cd key
 ```
 
-### 2. Enter the frontend
+The repository contains the frontend and backend applications. Follow the dependency and environment setup instructions in each application's directory and use the example environment files where provided.
 
-```bash
-cd frontend
-```
+### Environment configuration
 
-### 3. Install dependencies
+Configure secrets and environment-specific settings through the deployment platform or local environment. Do not commit database credentials, AI API keys, signing secrets, or private storage credentials.
 
-```bash
-npm install
-```
+At minimum, a working deployment requires correctly configured database connectivity, frontend API configuration, authentication settings, allowed origins, and any storage/provider settings required by the enabled features.
 
-### 4. Start the development server
+### Deployment notes
 
-```bash
-npm run dev
-```
-
-The exact available scripts should be confirmed against `frontend/package.json` in the working checkout.
+The frontend and backend are deployed separately. After a backend change, verify the backend deployment and database migrations; after a frontend change, verify the frontend deployment and its API origin. A successful frontend deployment alone does not prove that backend endpoints, database schema, or file storage are operational.
 
 ---
 
-## Testing Checklist
+## Quality, security, and operational considerations
 
-Before considering the assessment workflow production-ready, test at least the following:
+Before treating a release as ready for a real school, verify:
 
-### Functional
+- [ ] Institution A cannot access Institution B's users, learners, assessments, evidence, portfolios, files, or reports.
+- [ ] Teachers can access only learners and classes permitted by their assignments.
+- [ ] Suspended institutions cannot continue using protected school APIs.
+- [ ] Assessment, evidence, portfolio, and report operations validate ownership and permissions server-side.
+- [ ] Database migrations have been applied to the intended environment.
+- [ ] Private uploads are stored and served through authorised access paths.
+- [ ] AI reports use the correct learner, institution, academic year, and term.
+- [ ] AI output is reviewed before publication.
+- [ ] Provider failures, rate limits, and timeouts are handled without losing report state.
+- [ ] Backend tests, frontend checks, and production builds run successfully in CI.
+- [ ] Backup, restore, monitoring, and incident-response procedures are understood.
 
-- [ ] Learner can be selected.
-- [ ] Assessment period can be selected.
-- [ ] Learning area can be selected.
-- [ ] Every rubric item can be scored.
-- [ ] Changing a score recalculates the summary.
-- [ ] Evidence can be entered.
-- [ ] Draft state is distinguishable from completed state.
-- [ ] Completion validation is enforced.
-- [ ] Assignments still render correctly.
-- [ ] Existing competency chart still renders.
-
-### Responsive
-
-- [ ] Desktop assessment table works.
-- [ ] Tablet layout works.
-- [ ] Mobile rubric remains usable.
-- [ ] Horizontal overflow is intentional and usable where required.
-- [ ] Buttons remain accessible on small screens.
-
-### Data integrity
-
-- [ ] Invalid learner IDs cannot be submitted.
-- [ ] Invalid rubric levels are rejected by the backend.
-- [ ] Users cannot assess learners outside their institution.
-- [ ] Completed assessments cannot be silently overwritten.
-- [ ] Assessment history is auditable.
-
-### Security
-
-- [ ] Authentication is enforced.
-- [ ] Role permissions are enforced server-side.
-- [ ] Institution-level data isolation is enforced.
-- [ ] Sensitive learner information is not unnecessarily exposed to the client.
-- [ ] API validation is enforced independently of frontend validation.
+A feature appearing in the interface is not by itself proof that its backend, database, permissions, storage, and deployment configuration are production-ready.
 
 ---
 
-## Relationship to STEMForge
+## Product direction
 
-The repositories have complementary responsibilities.
-
-### STEMForge
-
-STEMForge is the programme and partnership side:
+KEY should help a school move beyond a collection of disconnected records toward a coherent understanding of each learner:
 
 ```text
-Partner discovery
-      ↓
-Programme design
-      ↓
-Curriculum design
-      ↓
-Implementation
-      ↓
-Learning experience
+Teaching and learning
+        ↓
+Assessment and observation
+        ↓
+Evidence and artifacts
+        ↓
+Learner portfolio
+        ↓
+Progress analysis and AI-assisted narrative
+        ↓
+Teacher review and parent communication
+        ↓
+Targeted support and programme improvement
 ```
 
-### KEY
-
-KEY is the evidence and assessment side:
-
-```text
-Learner participation
-      ↓
-Evidence collection
-      ↓
-Competency assessment
-      ↓
-Progress analysis
-      ↓
-Institution insight
-      ↓
-Programme improvement
-```
-
-Together:
-
-```text
-              STEMForge
-                  │
-       Curriculum + Programme
-                  │
-                  ▼
-        Partner Institution
-                  │
-                  ▼
-                 KEY
-                  │
-      Assessment + Evidence
-                  │
-                  ▼
-          Programme Insight
-                  │
-                  ▼
-              STEMForge
-```
-
-That is the product loop I would preserve as KEY develops.
-
----
-
-## Current Branch / Assessment Work
-
-This assessment implementation is being developed on a separate feature branch so the existing `main` branch remains unchanged until the work is reviewed.
-
-The intended workflow is:
-
-```text
-main
- │
- └── feature/assessment-rubric
-          │
-          ├── assessment UX
-          ├── rubric interaction
-          ├── evidence notes
-          ├── assessment summary
-          └── documentation
-                    │
-                    ▼
-                 Pull Request
-                    │
-                    ▼
-              Review / test
-                    │
-                    ▼
-                  Merge
-```
-
-This gives us a clean place to review the assessment work before it becomes part of the main product.
-
----
-
-## License
-
-License information should be added when the project's distribution terms are finalised.
-
----
-
-**KEY is intended to make the learning produced by a STEM programme visible, understandable, and actionable.**
+The long-term value is not AI-generated text by itself. It is the quality, traceability, and usefulness of the underlying learner information — with AI helping teachers communicate that information more efficiently.
