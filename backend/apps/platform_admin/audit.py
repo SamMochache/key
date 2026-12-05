@@ -62,6 +62,6 @@ def record_audit_event(
         resource_id=str(resource_id or "")[:100],
         metadata=_safe_metadata(metadata),
         ip_address=(meta.get("REMOTE_ADDR") or None),
-        user_agent=(meta.get("HTTP_USER_AGENT") or "")[:512],
+        user_agent=str(meta.get("HTTP_USER_AGENT") or "")[:512],
         request_id=(meta.get("HTTP_X_REQUEST_ID") or "")[:100],
     )
