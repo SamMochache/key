@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Building2, Plus, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { createInstitution, type PlatformSchool } from '../lib/platformApi';
+import { createInstitution, getPlatformSettings, type PlatformSchool } from '../lib/platformApi';
 import { listSchools, type School } from '../lib/api';
 
 export function PlatformInstitutions() {
@@ -10,14 +10,25 @@ export function PlatformInstitutions() {
   const [schools, setSchools] = useState<School[]>([]);
   const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState({ name: '', short_name: '', email: '', phone_number: '', address: '', city: '', country: 'Kenya', timezone: 'Africa/Nairobi' });
+  const [form, setForm] = useState({ name: '', short_name: '', email: '', phone_number: '', address: '', city: '', country: '', timezone: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const load = async () => {
     try { setSchools(await listSchools()); } catch (err) { setError(err instanceof Error ? err.message : t('platform.noInstitutionMatch')); }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    getPlatformSettings().then((settings) => {
+      setForm((current) => ({
+        ...current,
+        country: settings.default_country || 'Kenya',
+        timezone: settings.default_timezone || 'Africa/Nairobi',
+      }));
+    }).catch(() => {
+      setForm((current) => ({ ...current, country: 'Kenya', timezone: 'Africa/Nairobi' }));
+    });
+  }, []);
 
   const filtered = schools.filter((school) => `${school.name} ${school.short_name} ${school.city} ${school.email}`.toLowerCase().includes(search.toLowerCase()));
 
@@ -25,7 +36,7 @@ export function PlatformInstitutions() {
     event.preventDefault(); setBusy(true); setError('');
     try {
       await createInstitution(form as Partial<PlatformSchool>);
-      setForm({ name: '', short_name: '', email: '', phone_number: '', address: '', city: '', country: 'Kenya', timezone: 'Africa/Nairobi' });
+      setForm((current) => ({ ...current, name: '', short_name: '', email: '', phone_number: '', address: '', city: '' }));
       setShowCreate(false); await load();
     } catch (err) { setError(err instanceof Error ? err.message : t('platform.create')); } finally { setBusy(false); }
   };
