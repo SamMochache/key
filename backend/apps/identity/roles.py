@@ -47,9 +47,38 @@ def is_platform_admin(user):
     return all(_profile(user, relation) is None for relation in _PROFILE_RELATIONS)
 
 
+def get_user_institution(user):
+    """Return the institution attached to an account, including inactive profiles."""
+    for relation in _PROFILE_RELATIONS:
+        profile = _profile(user, relation)
+        if profile is not None:
+            return getattr(profile, "school", None)
+    return None
+
+
+def is_institution_access_allowed(user):
+    """Fail closed when an institution account is linked to an inactive school."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if is_platform_admin(user):
+        return True
+    school = get_user_institution(user)
+    if school is None:
+        return True
+    if not school.is_active or getattr(school, "is_deleted", False):
+        return False
+    school_admin = _profile(user, "school_admin_profile")
+    if school_admin is not None and not school_admin.is_active:
+        return False
+    return True
+
+
 def get_user_role(user):
     """Resolve the most specific active application role for an authenticated user."""
     if user is None or not getattr(user, "is_authenticated", False):
+        return UserRole.USER
+
+    if not is_institution_access_allowed(user):
         return UserRole.USER
 
     school_admin = _profile(user, "school_admin_profile")
@@ -74,6 +103,8 @@ def get_user_role(user):
 def get_user_school(user):
     """Return the institution context for an institution-linked user."""
     if is_platform_admin(user):
+        return None
+    if not is_institution_access_allowed(user):
         return None
 
     school_admin = _profile(user, "school_admin_profile")
