@@ -1,9 +1,12 @@
+from pathlib import Path
+
 from django.conf import settings
 from rest_framework import serializers
 
 from .models import (
     Assessment,
     AssessmentEvaluation,
+    AssessmentQuestion,
     AssessmentSubmission,
     CompetencyEvaluation,
     CriterionScore,
@@ -11,6 +14,43 @@ from .models import (
     RubricCriterion,
 )
 from .permissions import UserRole, get_user_role, get_user_school
+
+
+
+ALLOWED_ASSESSMENT_FILE_EXTENSIONS = {
+    ".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".csv", ".txt", ".rtf",
+}
+OFFICE_OPEN_XML_EXTENSIONS = {".docx", ".pptx", ".xlsx"}
+OLE_OFFICE_EXTENSIONS = {".doc", ".ppt", ".xls"}
+OLE_FILE_SIGNATURE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+
+
+def validate_assessment_document(upload, field_name):
+    """Validate document extension, size, and basic file signature before storage."""
+    extension = Path(upload.name).suffix.lower()
+    if extension not in ALLOWED_ASSESSMENT_FILE_EXTENSIONS:
+        raise serializers.ValidationError({
+            field_name: "Use a PDF, Office document, CSV, TXT, or RTF file."
+        })
+    if upload.size > 20 * 1024 * 1024:
+        raise serializers.ValidationError({field_name: "Files must be 20 MB or smaller."})
+
+    upload.seek(0)
+    header = upload.read(4096)
+    upload.seek(0)
+
+    if extension == ".pdf" and not header.startswith(b"%PDF-"):
+        raise serializers.ValidationError({field_name: "The uploaded file is not a valid PDF document."})
+    if extension in OFFICE_OPEN_XML_EXTENSIONS and not header.startswith(b"PK\x03\x04"):
+        raise serializers.ValidationError({field_name: "The uploaded file does not match its Office document extension."})
+    if extension in OLE_OFFICE_EXTENSIONS and not header.startswith(OLE_FILE_SIGNATURE):
+        raise serializers.ValidationError({field_name: "The uploaded file does not match its Office document extension."})
+    if extension == ".rtf" and not header.lstrip().startswith(b"{\\rtf"):
+        raise serializers.ValidationError({field_name: "The uploaded file is not a valid RTF document."})
+    if extension in {".txt", ".csv"} and b"\x00" in header:
+        raise serializers.ValidationError({field_name: "Text and CSV uploads cannot contain binary data."})
+
+    return upload
 
 
 class RubricCriterionSerializer(serializers.ModelSerializer):
@@ -35,6 +75,63 @@ class RubricCriterionSerializer(serializers.ModelSerializer):
         model = RubricCriterion
         fields = ["id", "rubric", "title", "description", "maximum_score", "sequence"]
         read_only_fields = ["id"]
+
+
+
+class AssessmentQuestionSerializer(serializers.ModelSerializer):
+    correct_option_index = serializers.IntegerField()
+
+    def validate(self, attrs):
+        assessment = attrs.get("assessment", getattr(self.instance, "assessment", None))
+        options = attrs.get("options", getattr(self.instance, "options", None))
+        correct_index = attrs.get(
+            "correct_option_index",
+            getattr(self.instance, "correct_option_index", None),
+        )
+        points = attrs.get("points", getattr(self.instance, "points", None))
+
+        if assessment is None:
+            raise serializers.ValidationError({"assessment": "Select an assessment."})
+        if not isinstance(options, list) or len(options) < 2:
+            raise serializers.ValidationError({"options": "A multiple-choice question needs at least two options."})
+        if any(not isinstance(option, str) or not option.strip() for option in options):
+            raise serializers.ValidationError({"options": "Every option must contain text."})
+        if correct_index is None or correct_index < 0 or correct_index >= len(options):
+            raise serializers.ValidationError({"correct_option_index": "Choose one of the available options as the correct answer."})
+        if points is None or points <= 0:
+            raise serializers.ValidationError({"points": "Question points must be greater than zero."})
+
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        role = get_user_role(user)
+        school = get_user_school(user)
+        if school is not None and assessment.teacher.school_id != school.id:
+            raise serializers.ValidationError({"assessment": "The assessment belongs to another institution."})
+        if role == UserRole.TEACHER:
+            teacher = getattr(user, "teacher_profile", None)
+            if teacher is None or assessment.teacher_id != teacher.id:
+                raise serializers.ValidationError({"assessment": "Teachers can only add questions to their own assessments."})
+        if assessment.assessment_type != "QUIZ":
+            raise serializers.ValidationError({"assessment": "Multiple-choice questions can only be added to quiz assessments."})
+        if assessment.status != "DRAFT":
+            raise serializers.ValidationError({"assessment": "Quiz questions can only be changed while the assessment is a draft."})
+        if self.instance is not None and assessment.id != self.instance.assessment_id:
+            raise serializers.ValidationError({"assessment": "A question cannot be moved to another assessment."})
+        return attrs
+
+    class Meta:
+        model = AssessmentQuestion
+        fields = ["id", "assessment", "prompt", "options", "correct_option_index", "points", "sequence"]
+        read_only_fields = ["id"]
+
+
+
+class AssessmentQuestionStudentSerializer(serializers.ModelSerializer):
+    """Student-safe question representation; never includes the answer key."""
+
+    class Meta:
+        model = AssessmentQuestion
+        fields = ["id", "assessment", "prompt", "options", "points", "sequence"]
 
 
 class RubricSerializer(serializers.ModelSerializer):
@@ -84,6 +181,11 @@ class AssessmentSerializer(serializers.ModelSerializer):
 
         lesson = attrs.get("lesson_session", getattr(self.instance, "lesson_session", None))
         teacher = attrs.get("teacher", getattr(self.instance, "teacher", None))
+        assignment_file = attrs.get("assignment_file")
+        if assignment_file is not None:
+            if not settings.DEBUG and not getattr(settings, "MEDIA_STORAGE_CONFIGURED", False):
+                raise serializers.ValidationError({"assignment_file": "Private file storage is not configured for production uploads."})
+            validate_assessment_document(assignment_file, "assignment_file")
 
         if role == UserRole.ADMIN and teacher is None:
             raise serializers.ValidationError({"teacher": "Select the teacher responsible for this assessment."})
@@ -122,7 +224,7 @@ class AssessmentSerializer(serializers.ModelSerializer):
         fields = [
             "id", "lesson_session", "lesson_session_title", "teacher", "teacher_name",
             "title", "description", "assessment_type", "status", "due_date",
-            "maximum_score", "allow_resubmission", "rubric", "created_at", "updated_at",
+            "maximum_score", "allow_resubmission", "assignment_file", "rubric", "created_at", "updated_at",
         ]
         read_only_fields = ["created_at", "updated_at"]
 
@@ -143,8 +245,11 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
         assessment = attrs.get("assessment", getattr(self.instance, "assessment", None))
         enrollment = attrs.get("enrollment", getattr(self.instance, "enrollment", None))
 
-        if attrs.get("submission_file") is not None and not settings.DEBUG and not getattr(settings, "MEDIA_STORAGE_CONFIGURED", False):
-            raise serializers.ValidationError({"submission_file": "File storage is not configured. Configure private object storage before uploading submissions."})
+        submission_file = attrs.get("submission_file")
+        if submission_file is not None:
+            if not settings.DEBUG and not getattr(settings, "MEDIA_STORAGE_CONFIGURED", False):
+                raise serializers.ValidationError({"submission_file": "Private file storage is not configured for production uploads."})
+            validate_assessment_document(submission_file, "submission_file")
 
         school = get_user_school(user)
         if school is not None and (
@@ -167,6 +272,20 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"enrollment": "You can only use your own enrollment."})
             if assessment is not None and assessment.status != "PUBLISHED":
                 raise serializers.ValidationError({"assessment": "Only published assessments accept submissions."})
+            if assessment is not None and assessment.assessment_type == "QUIZ":
+                answers = attrs.get("answers")
+                questions = list(assessment.questions.all())
+                if not questions:
+                    raise serializers.ValidationError({"assessment": "This quiz has no questions yet."})
+                if not isinstance(answers, dict):
+                    raise serializers.ValidationError({"answers": "Select an answer for every quiz question."})
+                expected_ids = {str(question.id) for question in questions}
+                if set(answers) != expected_ids:
+                    raise serializers.ValidationError({"answers": "Answers must be provided for every question in this quiz only."})
+                for question in questions:
+                    answer = answers.get(str(question.id))
+                    if type(answer) is not int or answer < 0 or answer >= len(question.options):
+                        raise serializers.ValidationError({"answers": f"Select a valid option for question {question.sequence}."})
             if assessment is not None and enrollment is not None:
                 assessment_classroom_id = assessment.lesson_session.timetable_entry.classroom_id
                 if enrollment.classroom_id != assessment_classroom_id:
@@ -187,10 +306,10 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
         fields = [
             "id", "assessment", "assessment_title", "assessment_type", "assessment_due_date", "assessment_status",
             "enrollment", "student_name", "admission_number", "submitted_at", "submission_text", "submission_file",
-            "submission_url", "status", "is_late", "teacher_notes", "submitted_by", "created_at", "updated_at",
+            "submission_url", "answers", "auto_score", "auto_graded", "status", "is_late", "teacher_notes", "submitted_by", "created_at", "updated_at",
         ]
         read_only_fields = [
-            "submitted_by", "created_at", "updated_at", "is_late", "assessment_title", "assessment_type",
+            "submitted_by", "created_at", "updated_at", "is_late", "auto_score", "auto_graded", "assessment_title", "assessment_type",
             "assessment_due_date", "assessment_status",
         ]
 

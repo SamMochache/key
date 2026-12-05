@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.db.models import Sum
@@ -14,6 +16,7 @@ from core.constants.assessment import SubmissionStatus
 from .models import (
     Assessment,
     AssessmentEvaluation,
+    AssessmentQuestion,
     AssessmentSubmission,
     CompetencyEvaluation,
     CriterionScore,
@@ -22,6 +25,7 @@ from .models import (
 )
 from .permissions import (
     AssessmentAccessPermission,
+    AssessmentQuestionAccessPermission,
     EvaluationAccessPermission,
     SubmissionAccessPermission,
     TeacherOrAdmin,
@@ -31,6 +35,8 @@ from .permissions import (
 )
 from .serializers import (
     AssessmentEvaluationSerializer,
+    AssessmentQuestionSerializer,
+    AssessmentQuestionStudentSerializer,
     AssessmentSerializer,
     AssessmentSubmissionSerializer,
     CompetencyEvaluationSerializer,
@@ -110,6 +116,51 @@ class AssessmentViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
         serializer.save(teacher=teacher)
 
 
+
+class AssessmentQuestionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
+    serializer_class = AssessmentQuestionSerializer
+    permission_classes = [AssessmentQuestionAccessPermission]
+
+    def get_serializer_class(self):
+        if get_user_role(self.request.user) == UserRole.STUDENT:
+            return AssessmentQuestionStudentSerializer
+        return AssessmentQuestionSerializer
+
+    def get_queryset(self):
+        queryset = AssessmentQuestion.objects.select_related("assessment__teacher__school")
+        role = get_user_role(self.request.user)
+        if role == UserRole.STUDENT:
+            try:
+                student = self.request.user.student_profile
+            except ObjectDoesNotExist as exc:
+                raise PermissionDenied("Student profile not found.") from exc
+            queryset = queryset.filter(
+                assessment__status="PUBLISHED",
+                assessment__lesson_session__timetable_entry__classroom__enrollments__student=student,
+            ).distinct()
+        else:
+            queryset = self.filter_school(queryset, "assessment__teacher__school")
+            if role == UserRole.TEACHER:
+                teacher = getattr(self.request.user, "teacher_profile", None)
+                if teacher is None:
+                    raise PermissionDenied("Teacher profile not found.")
+                queryset = queryset.filter(assessment__teacher_id=teacher.id)
+        assessment_id = self.request.query_params.get("assessment")
+        if assessment_id:
+            queryset = queryset.filter(assessment_id=assessment_id)
+        return queryset
+
+    def perform_update(self, serializer):
+        if serializer.instance.assessment.status != "DRAFT":
+            raise PermissionDenied("Quiz questions cannot be changed after the assessment is published.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.assessment.status != "DRAFT":
+            raise PermissionDenied("Quiz questions cannot be deleted after the assessment is published.")
+        instance.delete()
+
+
 class AssessmentSubmissionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
     serializer_class = AssessmentSubmissionSerializer
     permission_classes = [SubmissionAccessPermission]
@@ -172,19 +223,72 @@ class AssessmentSubmissionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewS
                 or enrollment.classroom_id != assessment.lesson_session.timetable_entry.classroom_id
             ):
                 raise PermissionDenied("You can only manage submissions for your own assessment and its classroom.")
-        serializer.save(submitted_by=self.request.user)
+        submission = serializer.save(submitted_by=self.request.user)
+        if role == UserRole.STUDENT:
+            self._mark_submitted(submission)
+            if submission.assessment.assessment_type == "QUIZ":
+                self._auto_grade_quiz(submission)
+
+    @staticmethod
+    def _mark_submitted(submission):
+        submission.status = SubmissionStatus.SUBMITTED
+        submission.submitted_at = timezone.now()
+        due_date = submission.assessment.due_date
+        submission.is_late = bool(due_date and timezone.localdate() > due_date)
+        submission.save(update_fields=["status", "submitted_at", "is_late", "updated_at"])
+
+    @staticmethod
+    @transaction.atomic
+    def _auto_grade_quiz(submission):
+        questions = list(
+            AssessmentQuestion.objects.filter(assessment=submission.assessment).order_by("sequence")
+        )
+        answers = submission.answers or {}
+        maximum_score = sum((question.points for question in questions), Decimal("0"))
+        earned_score = sum(
+            (
+                question.points
+                for question in questions
+                if answers.get(str(question.id)) == question.correct_option_index
+            ),
+            Decimal("0"),
+        )
+        percentage = (
+            (earned_score / maximum_score * Decimal("100")).quantize(Decimal("0.01"))
+            if maximum_score
+            else Decimal("0.00")
+        )
+        now = timezone.now()
+        submission.auto_score = earned_score
+        submission.auto_graded = True
+        submission.status = SubmissionStatus.GRADED
+        submission.save(
+            update_fields=["auto_score", "auto_graded", "status", "updated_at"]
+        )
+        AssessmentEvaluation.objects.create(
+            submission=submission,
+            total_score=earned_score,
+            percentage=percentage,
+            published=True,
+            published_at=now,
+        )
 
     def perform_update(self, serializer):
-        if get_user_role(self.request.user) == UserRole.STUDENT:
+        role = get_user_role(self.request.user)
+        if role == UserRole.STUDENT:
             submission = self.get_object()
             if submission.enrollment.student.user_id != self.request.user.id:
                 raise PermissionDenied("You can only edit your own submission.")
             if submission.status == SubmissionStatus.GRADED:
                 raise PermissionDenied("A graded submission cannot be edited.")
-        elif get_user_role(self.request.user) == UserRole.TEACHER:
+            if submission.status == SubmissionStatus.SUBMITTED and not submission.assessment.allow_resubmission:
+                raise PermissionDenied("This assessment does not allow resubmission.")
+        elif role == UserRole.TEACHER:
             if serializer.instance.assessment.teacher_id != self.request.user.teacher_profile.id:
                 raise PermissionDenied("You can only manage submissions for your own assessments.")
-        serializer.save()
+        submission = serializer.save()
+        if role == UserRole.STUDENT:
+            self._mark_submitted(submission)
 
 
 class RubricViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):

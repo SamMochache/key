@@ -68,3 +68,13 @@ class EvaluationAccessPermission(BasePermission):
 
     def has_permission(self, request, view):
         return get_user_role(request.user) in {UserRole.ADMIN, UserRole.TEACHER}
+
+
+class AssessmentQuestionAccessPermission(BasePermission):
+    """Teachers/admins manage quiz questions; students read published quiz questions."""
+
+    def has_permission(self, request, view):
+        role = get_user_role(request.user)
+        if role in {UserRole.ADMIN, UserRole.TEACHER}:
+            return True
+        return role == UserRole.STUDENT and request.method in {"GET", "HEAD", "OPTIONS"}
