@@ -1,9 +1,13 @@
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
+from rest_framework import status
+from rest_framework.test import APITestCase
 from types import SimpleNamespace
 
 from apps.platform_admin.audit import _safe_metadata, record_audit_event
-from apps.platform_admin.models import AuditLog
+from apps.platform_admin.models import AuditLog, PlatformSetting
+from apps.identity.models import User
 
 
 class AuditMetadataSafetyTests(SimpleTestCase):
@@ -61,3 +65,43 @@ class AuditUserAgentFallbackTests(TestCase):
         )
 
         self.assertEqual(event.user_agent, "")
+
+
+class PlatformSettingsApiTests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            email="settings-admin@example.com",
+            password="Strong-test-password-123!",
+        )
+        self.client.force_authenticate(self.admin)
+        self.url = reverse("platform-settings")
+
+    def test_platform_settings_are_persisted_and_returned(self):
+        response = self.client.patch(
+            self.url,
+            {
+                "platform_name": "STEMForge KEY",
+                "default_country": "Kenya",
+                "default_timezone": "Africa/Nairobi",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["platform_name"], "STEMForge KEY")
+        self.assertEqual(response.data["default_country"], "Kenya")
+        self.assertEqual(response.data["default_timezone"], "Africa/Nairobi")
+        self.assertEqual(
+            PlatformSetting.objects.get(key="platform_name").value,
+            "STEMForge KEY",
+        )
+
+    def test_invalid_timezone_is_rejected_without_saving(self):
+        response = self.client.patch(
+            self.url,
+            {"default_timezone": "Not/A_Real_Zone"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(PlatformSetting.objects.filter(key="default_timezone").exists())

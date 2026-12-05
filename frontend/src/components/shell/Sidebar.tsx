@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import * as Icons from 'lucide-react';
 import { navGroups } from './nav';
 import { useApp } from '../../context/AppContext';
 import { cn } from '../../lib/utils';
+import { getPlatformSettings } from '../../lib/platformApi';
 
 function Icon({ name, className }: { name: string; className?: string }) {
   const Cmp = (Icons as any)[name] ?? Icons.Circle;
@@ -12,8 +13,17 @@ function Icon({ name, className }: { name: string; className?: string }) {
 
 export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { role, school, t } = useApp();
+  const [platformName, setPlatformName] = useState('KEY');
   const isPlatformAdmin = role === 'platform_admin';
-  const schoolName = school?.name || (isPlatformAdmin ? 'KEY Platform Administration' : 'Your Institution');
+
+  useEffect(() => {
+    if (!isPlatformAdmin) return;
+    getPlatformSettings()
+      .then((settings) => setPlatformName(settings.platform_name || 'KEY'))
+      .catch(() => setPlatformName('KEY'));
+  }, [isPlatformAdmin]);
+
+  const schoolName = school?.name || (isPlatformAdmin ? `${platformName} Platform Administration` : 'Your Institution');
   const schoolShortName = school?.short_name || (isPlatformAdmin ? 'PLATFORM ADMIN' : 'INSTITUTION');
 
   return (
