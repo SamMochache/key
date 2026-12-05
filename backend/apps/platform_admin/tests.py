@@ -6,7 +6,7 @@ from rest_framework.test import APITestCase
 from types import SimpleNamespace
 
 from apps.platform_admin.audit import _safe_metadata, record_audit_event
-from apps.platform_admin.models import AuditLog
+from apps.platform_admin.models import AuditLog, PlatformSetting
 from apps.identity.models import User
 
 
