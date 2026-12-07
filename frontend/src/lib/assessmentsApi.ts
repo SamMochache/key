@@ -5,7 +5,9 @@ export type SubmissionStatus = 'DRAFT' | 'SUBMITTED' | 'RETURNED' | 'GRADED';
 export interface ApiAssessment { id:string; lesson_session:string; lesson_session_title:string; teacher:string; teacher_name:string; subject_name:string; classroom_name:string; topic:string; title:string; description:string; assessment_type:string; status:AssessmentStatus; due_date:string|null; maximum_score:string|null; allow_resubmission:boolean; assignment_file:string|null; rubric?:ApiRubric|null; created_at:string; updated_at:string; }
 export interface ApiRubricCriterion { id:string; title:string; description:string; maximum_score:string; sequence:number; }
 export interface ApiRubric { id:string; title:string; description:string; criteria:ApiRubricCriterion[]; }
-export interface ApiQuestion { id:string; assessment:string; prompt:string; options:string[]; points:string; sequence:number; }
+export type AssessmentQuestionType = 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'LONG_ANSWER' | 'FILE_UPLOAD';
+export interface ApiSection { id:string; assessment:string; title:string; instructions:string; sequence:number; }
+export interface ApiQuestion { id:string; assessment:string; section:string|null; prompt:string; question_type:AssessmentQuestionType; options:string[]; points:string; sequence:number; }
 export interface ApiSubmission { id:string; assessment:string; assessment_title:string; assessment_type:string; assessment_due_date:string|null; assessment_status:string; enrollment:string; student_name:string; admission_number:string; assessment_topic:string; subject_name:string; classroom_name:string; academic_year_name:string; term_name:string; submitted_at:string|null; submission_text:string; submission_file:string|null; submission_url:string; answers:Record<string,number>; auto_score:string|null; auto_graded:boolean; status:SubmissionStatus; is_late:boolean; teacher_notes:string; submitted_by:string; created_at:string; updated_at:string; }
 export interface ApiEvaluation { id:string; submission:string; student_name:string; total_score:string|null; percentage:string|null; narrative_feedback:string; published:boolean; published_at:string|null; criterion_scores:ApiCriterionScore[]; competency_evaluations:unknown[]; }
 export interface ApiCriterionScore { id:string; evaluation:string; criterion:string; criterion_title:string; criterion_maximum_score:string; score:string|null; feedback:string; }
@@ -58,4 +60,6 @@ export const createRubric=(p:Record<string,unknown>)=>request<ApiRubric>('/rubri
 export const createRubricCriterion=(p:Record<string,unknown>)=>request<ApiRubricCriterion>('/rubric-criteria/',{method:'POST',body:JSON.stringify(p)});
 
 export const listAssessmentQuestions=(assessment:string)=>list<ApiQuestion>(`/assessment-questions/?assessment=${encodeURIComponent(assessment)}`);
+export const listAssessmentSections=(assessment:string)=>list<ApiSection>(`/assessment-sections/?assessment=${encodeURIComponent(assessment)}`);
+export const createAssessmentSection=(p:Record<string,unknown>)=>request<ApiSection>('/assessment-sections/',{method:'POST',body:JSON.stringify(p)});
 export const createAssessmentQuestion=(p:Record<string,unknown>)=>request<ApiQuestion>('/assessment-questions/',{method:'POST',body:JSON.stringify(p)});
