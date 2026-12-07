@@ -1,4 +1,5 @@
 from io import BytesIO
+from xml.sax.saxutils import escape
 
 from django.db.models import Avg
 from django.http import FileResponse, JsonResponse
@@ -216,7 +217,7 @@ class StudentReportView(views.APIView):
         if published_feedback.exists():
             story.append(Paragraph("Subject Teacher Feedback", styles["heading"]))
             for feedback_item in published_feedback:
-                story.append(Paragraph(feedback_item.teacher_subject.subject.name, styles["subheading"]))
+                story.append(Paragraph(escape(feedback_item.teacher_subject.subject.name), styles["heading"]))
                 for label, value in (
                     ("Strengths", feedback_item.strengths),
                     ("Areas for Improvement", feedback_item.areas_for_improvement),
