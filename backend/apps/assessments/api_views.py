@@ -336,7 +336,10 @@ class AssessmentEvaluationViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewS
         ).prefetch_related("criterion_scores", "competency_evaluations__competency")
         role = get_user_role(self.request.user)
         if role == UserRole.STUDENT:
-            queryset = queryset.filter(submission__enrollment__student__user=self.request.user)
+            queryset = queryset.filter(
+                submission__enrollment__student__user=self.request.user,
+                published=True,
+            )
         else:
             queryset = self.filter_school(queryset, "submission__enrollment__student__school")
             if role == UserRole.TEACHER:
