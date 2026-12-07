@@ -9,7 +9,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { useApp } from '../context/AppContext';
 import { listAcademicYears, listStudents, listTerms, type ApiAcademicYear, type ApiStudent, type ApiTerm } from '../lib/api';
 import { listAINarrativeReportHistory, type AINarrativeHistoryItem } from '../lib/aiNarrativeHistoryApi';
-import { downloadPublishedAINarrativePdf, generateAINarrativeReport, listAINarrativeReports, publishAINarrativeReport, saveAINarrativeReport, listSubjectTeacherFeedback, saveSubjectTeacherFeedback, type AINarrativeResponse, type SubjectFeedbackData, type SubjectFeedbackItem } from '../lib/reportsApi';
+import { downloadPublishedAINarrativePdf, generateAINarrativeReport, listAINarrativeReports, publishAINarrativeReport, saveAINarrativeReport, listSubjectTeacherFeedback, saveSubjectTeacherFeedback, type AINarrativeResponse, type SubjectFeedbackData } from '../lib/reportsApi';
 
 export function AIReports() {
   const { t, language } = useApp();
