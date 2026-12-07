@@ -8,6 +8,7 @@ from .models import (
     AssessmentEvaluation,
     AssessmentQuestion,
     AssessmentQuestionType,
+    AssessmentQuestionScore,
     AssessmentSection,
     AssessmentSubmission,
     CompetencyEvaluation,
@@ -374,6 +375,60 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
             "submitted_by", "created_at", "updated_at", "is_late", "auto_score", "auto_graded", "assessment_title", "assessment_type",
             "assessment_due_date", "assessment_status", "assessment_topic", "subject_name", "classroom_name", "academic_year_name", "term_name",
         ]
+
+
+class AssessmentQuestionScoreSerializer(serializers.ModelSerializer):
+    question_prompt = serializers.CharField(source="question.prompt", read_only=True)
+    question_sequence = serializers.IntegerField(source="question.sequence", read_only=True)
+    question_points = serializers.DecimalField(source="question.points", max_digits=6, decimal_places=2, read_only=True)
+    marked_by_name = serializers.CharField(source="marked_by.full_name", read_only=True)
+
+    def validate(self, attrs):
+        submission = attrs.get("submission", getattr(self.instance, "submission", None))
+        question = attrs.get("question", getattr(self.instance, "question", None))
+        score = attrs.get("score", getattr(self.instance, "score", None))
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        role = get_user_role(user)
+
+        if submission is None or question is None:
+            raise serializers.ValidationError("A submission and question are required.")
+        if submission.assessment_id != question.assessment_id:
+            raise serializers.ValidationError({"question": "This question does not belong to the submitted assessment."})
+        if submission.assessment.assessment_type != "EXAM":
+            raise serializers.ValidationError({"submission": "Question-level manual marking is currently for examinations."})
+        if submission.status not in {"SUBMITTED", "GRADED"}:
+            raise serializers.ValidationError({"submission": "Only submitted examination attempts can be marked."})
+        if score is None or score < 0 or score > question.points:
+            raise serializers.ValidationError({"score": f"The mark must be between 0 and {question.points}."})
+        if submission.assessment.teacher.school_id != submission.enrollment.student.school_id:
+            raise serializers.ValidationError({"submission": "The assessment and learner must belong to the same institution."})
+
+        school = get_user_school(user)
+        if school is not None and submission.enrollment.student.school_id != school.id:
+            raise serializers.ValidationError({"submission": "You cannot mark work from another institution."})
+        if role == UserRole.TEACHER:
+            teacher = getattr(user, "teacher_profile", None)
+            if teacher is None or submission.assessment.teacher_id != teacher.id:
+                raise serializers.ValidationError({"submission": "You can only mark your own examinations."})
+        if submission.assessment.evaluations.filter(published=True).exists():
+            raise serializers.ValidationError({"submission": "Published results must be reopened before marks can be changed."})
+        if self.instance is not None and (
+            submission.id != self.instance.submission_id
+            or question.id != self.instance.question_id
+        ):
+            raise serializers.ValidationError("A question score cannot be moved to another attempt or question.")
+        return attrs
+
+    class Meta:
+        model = AssessmentQuestionScore
+        fields = [
+            "id", "submission", "question", "question_prompt", "question_sequence",
+            "question_points", "score", "feedback", "marked_by", "marked_by_name",
+            "marked_at", "created_at", "updated_at",
+        ]
+        read_only_fields = ["id", "marked_by", "marked_at", "created_at", "updated_at",
+                            "question_prompt", "question_sequence", "question_points", "marked_by_name"]
 
 
 class CriterionScoreSerializer(serializers.ModelSerializer):
