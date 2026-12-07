@@ -117,7 +117,7 @@ export function Evidence() {
                 {t('evidence.submission')}
                 <select value={selectedSubmission} onChange={(e) => setSelectedSubmission(e.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
                   <option value="">{t('evidence.selectSubmission')}</option>
-                  {submissions.map((item) => <option key={item.id} value={item.id}>{item.student_name} — {item.admission_number}</option>)}
+                  {submissions.map((item) => <option key={item.id} value={item.id}>{item.student_name} — {item.admission_number}{item.subject_name ? ` · ${item.subject_name}` : ''}{item.assessment_topic ? ` · ${item.assessment_topic}` : ''} · {item.assessment_title || 'Assessment'}</option>)}
                 </select>
               </label>
               <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
@@ -142,7 +142,7 @@ export function Evidence() {
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Submission</label>
         <select value={selectedSubmission} onChange={(e) => setSelectedSubmission(e.target.value)} className="mt-1.5 w-full max-w-2xl rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
           <option value="">{t('evidence.allSubmissions')}</option>
-          {submissions.map((item) => <option key={item.id} value={item.id}>{item.student_name} — {item.admission_number} — {item.assessment}</option>)}
+          {submissions.map((item) => <option key={item.id} value={item.id}>{item.student_name} — {item.admission_number} · {item.subject_name || 'Subject'}{item.assessment_topic ? ` · ${item.assessment_topic}` : ''} · {item.assessment_title || 'Assessment'}</option>)}
         </select>
       </Card>
 
