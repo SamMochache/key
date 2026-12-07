@@ -433,3 +433,90 @@ class EvaluationAccessPermissionTests(SimpleTestCase):
         self.assertFalse(TeacherOrAdmin().has_permission(
             SimpleNamespace(user=object(), method="GET"), None
         ))
+
+
+class ExaminationPaperSerializerTests(SimpleTestCase):
+    def setUp(self):
+        self.school = SimpleNamespace(id="school-a")
+        self.assessment = SimpleNamespace(
+            id="assessment-a",
+            assessment_type="EXAM",
+            status="DRAFT",
+            teacher=SimpleNamespace(id="teacher-a", school_id="school-a"),
+        )
+        self.request = SimpleNamespace(user=object())
+        self.serializer = AssessmentQuestionSerializer(
+            context={"request": self.request}
+        )
+
+    @patch("apps.assessments.serializers.get_user_school")
+    @patch("apps.assessments.serializers.get_user_role", return_value=UserRole.ADMIN)
+    def test_written_question_accepts_no_options_or_answer_key(
+        self, _get_role, get_school
+    ):
+        get_school.return_value = self.school
+        validated = self.serializer.validate({
+            "assessment": self.assessment,
+            "question_type": "LONG_ANSWER",
+            "options": [],
+            "correct_option_index": None,
+            "points": Decimal("15"),
+            "section": None,
+        })
+        self.assertEqual(validated["question_type"], "LONG_ANSWER")
+        self.assertEqual(validated["points"], Decimal("15"))
+
+    @patch("apps.assessments.serializers.get_user_school")
+    @patch("apps.assessments.serializers.get_user_role", return_value=UserRole.ADMIN)
+    def test_multiple_choice_question_requires_valid_answer_key(
+        self, _get_role, get_school
+    ):
+        get_school.return_value = self.school
+        with self.assertRaises(ValidationError):
+            self.serializer.validate({
+                "assessment": self.assessment,
+                "question_type": "MULTIPLE_CHOICE",
+                "options": ["A", "B"],
+                "correct_option_index": 2,
+                "points": Decimal("5"),
+                "section": None,
+            })
+
+    @patch("apps.assessments.serializers.get_user_school")
+    @patch("apps.assessments.serializers.get_user_role", return_value=UserRole.ADMIN)
+    def test_question_cannot_reference_section_from_another_assessment(
+        self, _get_role, get_school
+    ):
+        get_school.return_value = self.school
+        section = SimpleNamespace(assessment_id="assessment-b")
+        with self.assertRaises(ValidationError):
+            self.serializer.validate({
+                "assessment": self.assessment,
+                "question_type": "SHORT_ANSWER",
+                "options": [],
+                "correct_option_index": None,
+                "points": Decimal("5"),
+                "section": section,
+            })
+
+    @patch("apps.assessments.serializers.get_user_school")
+    @patch("apps.assessments.serializers.get_user_role", return_value=UserRole.TEACHER)
+    def test_teacher_cannot_add_question_to_another_teachers_assessment(
+        self, _get_role, get_school
+    ):
+        get_school.return_value = self.school
+        self.request.user = SimpleNamespace(
+            teacher_profile=SimpleNamespace(id="teacher-b")
+        )
+        serializer = AssessmentQuestionSerializer(
+            context={"request": self.request}
+        )
+        with self.assertRaises(ValidationError):
+            serializer.validate({
+                "assessment": self.assessment,
+                "question_type": "SHORT_ANSWER",
+                "options": [],
+                "correct_option_index": None,
+                "points": Decimal("5"),
+                "section": None,
+            })
