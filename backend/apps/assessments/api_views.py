@@ -416,7 +416,7 @@ class AssessmentEvaluationViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewS
         queryset = AssessmentEvaluation.objects.select_related(
             "submission__assessment__teacher__school",
             "submission__enrollment__student__user",
-        ).prefetch_related("criterion_scores", "competency_evaluations__competency")
+        ).prefetch_related("criterion_scores", "competency_evaluations__competency", "submission__question_scores__question")
         role = get_user_role(self.request.user)
         if role == UserRole.STUDENT:
             queryset = queryset.filter(
