@@ -7,6 +7,8 @@ from .models import (
     Assessment,
     AssessmentEvaluation,
     AssessmentQuestion,
+    AssessmentQuestionType,
+    AssessmentSection,
     AssessmentSubmission,
     CompetencyEvaluation,
     CriterionScore,
@@ -78,28 +80,85 @@ class RubricCriterionSerializer(serializers.ModelSerializer):
 
 
 
+class AssessmentSectionSerializer(serializers.ModelSerializer):
+    def validate(self, attrs):
+        assessment = attrs.get("assessment", getattr(self.instance, "assessment", None))
+        if assessment is None:
+            raise serializers.ValidationError({"assessment": "Select an assessment."})
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        role = get_user_role(user)
+        school = get_user_school(user)
+        if school is not None and assessment.teacher.school_id != school.id:
+            raise serializers.ValidationError({"assessment": "The assessment belongs to another institution."})
+        if role == UserRole.TEACHER:
+            teacher = getattr(user, "teacher_profile", None)
+            if teacher is None or assessment.teacher_id != teacher.id:
+                raise serializers.ValidationError({"assessment": "Teachers can only manage sections for their own assessments."})
+        if assessment.assessment_type not in {"EXAM", "QUIZ"}:
+            raise serializers.ValidationError({"assessment": "Sections are supported for examinations and quizzes."})
+        if assessment.status != "DRAFT":
+            raise serializers.ValidationError({"assessment": "Paper sections can only be changed while the assessment is a draft."})
+        if self.instance is not None and assessment.id != self.instance.assessment_id:
+            raise serializers.ValidationError({"assessment": "A section cannot be moved to another assessment."})
+        return attrs
+
+    class Meta:
+        model = AssessmentSection
+        fields = ["id", "assessment", "title", "instructions", "sequence"]
+        read_only_fields = ["id"]
+
+
+class AssessmentSectionStudentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AssessmentSection
+        fields = ["id", "assessment", "title", "instructions", "sequence"]
+        read_only_fields = fields
+
+
 class AssessmentQuestionSerializer(serializers.ModelSerializer):
-    correct_option_index = serializers.IntegerField()
+    correct_option_index = serializers.IntegerField(required=False, allow_null=True)
 
     def validate(self, attrs):
         assessment = attrs.get("assessment", getattr(self.instance, "assessment", None))
-        options = attrs.get("options", getattr(self.instance, "options", None))
-        correct_index = attrs.get(
-            "correct_option_index",
-            getattr(self.instance, "correct_option_index", None),
-        )
+        question_type = attrs.get("question_type", getattr(self.instance, "question_type", AssessmentQuestionType.MULTIPLE_CHOICE))
+        options = attrs.get("options", getattr(self.instance, "options", []))
+        correct_index = attrs.get("correct_option_index", getattr(self.instance, "correct_option_index", None))
         points = attrs.get("points", getattr(self.instance, "points", None))
+        section = attrs.get("section", getattr(self.instance, "section", None))
 
         if assessment is None:
             raise serializers.ValidationError({"assessment": "Select an assessment."})
-        if not isinstance(options, list) or len(options) < 2:
-            raise serializers.ValidationError({"options": "A multiple-choice question needs at least two options."})
+        if question_type not in AssessmentQuestionType.values:
+            raise serializers.ValidationError({"question_type": "Choose a supported question type."})
+        if points is None or points <= 0:
+            raise serializers.ValidationError({"points": "Question marks must be greater than zero."})
+        if not isinstance(options, list):
+            raise serializers.ValidationError({"options": "Options must be a list."})
         if any(not isinstance(option, str) or not option.strip() for option in options):
             raise serializers.ValidationError({"options": "Every option must contain text."})
-        if correct_index is None or correct_index < 0 or correct_index >= len(options):
-            raise serializers.ValidationError({"correct_option_index": "Choose one of the available options as the correct answer."})
-        if points is None or points <= 0:
-            raise serializers.ValidationError({"points": "Question points must be greater than zero."})
+
+        if question_type in {AssessmentQuestionType.MULTIPLE_CHOICE, AssessmentQuestionType.TRUE_FALSE}:
+            if len(options) < 2:
+                raise serializers.ValidationError({"options": "Objective questions need at least two options."})
+            if question_type == AssessmentQuestionType.TRUE_FALSE and len(options) != 2:
+                raise serializers.ValidationError({"options": "True/false questions must have exactly two options."})
+            if correct_index is None or correct_index < 0 or correct_index >= len(options):
+                raise serializers.ValidationError({"correct_option_index": "Choose the correct option."})
+        else:
+            if options:
+                raise serializers.ValidationError({"options": "Written and file-response questions do not use answer options."})
+            if correct_index is not None:
+                raise serializers.ValidationError({"correct_option_index": "Only objective questions have a correct option index."})
+
+        if assessment.assessment_type not in {"QUIZ", "EXAM"}:
+            raise serializers.ValidationError({"assessment": "Questions can only be added to quizzes and examinations."})
+        if assessment.assessment_type == "QUIZ" and question_type != AssessmentQuestionType.MULTIPLE_CHOICE:
+            raise serializers.ValidationError({"question_type": "The current auto-graded quiz workflow supports multiple-choice questions only."})
+        if assessment.status != "DRAFT":
+            raise serializers.ValidationError({"assessment": "Questions can only be changed while the assessment is a draft."})
+        if section is not None and section.assessment_id != assessment.id:
+            raise serializers.ValidationError({"section": "The section must belong to the selected assessment."})
 
         request = self.context.get("request")
         user = getattr(request, "user", None)
@@ -111,27 +170,23 @@ class AssessmentQuestionSerializer(serializers.ModelSerializer):
             teacher = getattr(user, "teacher_profile", None)
             if teacher is None or assessment.teacher_id != teacher.id:
                 raise serializers.ValidationError({"assessment": "Teachers can only add questions to their own assessments."})
-        if assessment.assessment_type != "QUIZ":
-            raise serializers.ValidationError({"assessment": "Multiple-choice questions can only be added to quiz assessments."})
-        if assessment.status != "DRAFT":
-            raise serializers.ValidationError({"assessment": "Quiz questions can only be changed while the assessment is a draft."})
         if self.instance is not None and assessment.id != self.instance.assessment_id:
             raise serializers.ValidationError({"assessment": "A question cannot be moved to another assessment."})
         return attrs
 
     class Meta:
         model = AssessmentQuestion
-        fields = ["id", "assessment", "prompt", "options", "correct_option_index", "points", "sequence"]
+        fields = ["id", "assessment", "section", "prompt", "question_type", "options", "correct_option_index", "expected_answer", "points", "sequence"]
         read_only_fields = ["id"]
 
 
-
 class AssessmentQuestionStudentSerializer(serializers.ModelSerializer):
-    """Student-safe question representation; never includes the answer key."""
+    """Student-safe paper question; never returns answer keys or expected answers."""
 
     class Meta:
         model = AssessmentQuestion
-        fields = ["id", "assessment", "prompt", "options", "points", "sequence"]
+        fields = ["id", "assessment", "section", "prompt", "question_type", "options", "points", "sequence"]
+        read_only_fields = fields
 
 
 class RubricSerializer(serializers.ModelSerializer):
