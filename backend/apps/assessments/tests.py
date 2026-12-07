@@ -10,7 +10,7 @@ from rest_framework.exceptions import ValidationError
 from apps.assessments.evidence_api_views import EvidenceAccessPermission, EvidenceViewSet
 from apps.assessments.api_views import AssessmentSubmissionViewSet
 from apps.assessments.evidence_serializers import EvidenceSerializer
-from apps.assessments.serializers import AssessmentQuestionSerializer, AssessmentQuestionStudentSerializer, AssessmentSerializer, AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, RubricCriterionSerializer
+from apps.assessments.serializers import AssessmentQuestionSerializer, AssessmentQuestionStudentSerializer, AssessmentSerializer, AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, CriterionScoreSerializer, RubricCriterionSerializer
 from apps.assessments.competency_api_views import CompetencyViewSet
 from apps.assessments.permissions import UserRole, teacher_can_access_classroom
 from core.constants.assessment import SubmissionStatus
@@ -340,3 +340,75 @@ class MultipleChoiceAutoGradeTests(SimpleTestCase):
                 "points": Decimal("1"),
                 "sequence": 1,
             })
+
+
+
+class CriterionScoreRubricRelationshipTests(SimpleTestCase):
+    def setUp(self):
+        self.assessment = SimpleNamespace(
+            id="assessment-a",
+            rubric=SimpleNamespace(id="rubric-a"),
+        )
+        self.evaluation = SimpleNamespace(
+            submission=SimpleNamespace(assessment=self.assessment)
+        )
+        self.criterion = SimpleNamespace(
+            rubric_id="rubric-a",
+            maximum_score=Decimal("10"),
+        )
+        self.serializer = CriterionScoreSerializer(
+            context={"request": SimpleNamespace(user=object())}
+        )
+
+    @patch("apps.assessments.serializers.get_user_school", return_value=None)
+    def test_accepts_criterion_from_assessments_rubric(self, _get_school):
+        attrs = {
+            "evaluation": self.evaluation,
+            "criterion": self.criterion,
+            "score": Decimal("8"),
+        }
+
+        self.assertEqual(self.serializer.validate(attrs), attrs)
+
+    @patch("apps.assessments.serializers.get_user_school", return_value=None)
+    def test_rejects_criterion_from_a_different_assessments_rubric(self, _get_school):
+        foreign_criterion = SimpleNamespace(
+            rubric_id="rubric-b",
+            maximum_score=Decimal("10"),
+        )
+
+        with self.assertRaises(ValidationError) as raised:
+            self.serializer.validate({
+                "evaluation": self.evaluation,
+                "criterion": foreign_criterion,
+                "score": Decimal("8"),
+            })
+
+        self.assertIn("criterion", raised.exception.detail)
+
+    @patch("apps.assessments.serializers.get_user_school", return_value=None)
+    def test_rejects_criterion_when_assessment_has_no_rubric(self, _get_school):
+        assessment_without_rubric = SimpleNamespace(id="assessment-a")
+        evaluation = SimpleNamespace(
+            submission=SimpleNamespace(assessment=assessment_without_rubric)
+        )
+
+        with self.assertRaises(ValidationError) as raised:
+            self.serializer.validate({
+                "evaluation": evaluation,
+                "criterion": self.criterion,
+                "score": Decimal("8"),
+            })
+
+        self.assertIn("criterion", raised.exception.detail)
+
+    @patch("apps.assessments.serializers.get_user_school", return_value=None)
+    def test_still_rejects_score_above_criterion_maximum(self, _get_school):
+        with self.assertRaises(ValidationError) as raised:
+            self.serializer.validate({
+                "evaluation": self.evaluation,
+                "criterion": self.criterion,
+                "score": Decimal("11"),
+            })
+
+        self.assertIn("score", raised.exception.detail)
