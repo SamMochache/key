@@ -38,7 +38,10 @@ class AdminOnly(BasePermission):
 
 class TeacherOrAdmin(BasePermission):
     def has_permission(self, request, view):
-        return get_user_role(request.user) in {UserRole.ADMIN, UserRole.TEACHER}
+        role = get_user_role(request.user)
+        if role in {UserRole.ADMIN, UserRole.TEACHER}:
+            return True
+        return role == UserRole.STUDENT and request.method in {"GET", "HEAD", "OPTIONS"}
 
 
 class AssessmentAccessPermission(BasePermission):
