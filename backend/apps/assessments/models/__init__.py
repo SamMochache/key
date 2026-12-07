@@ -12,6 +12,7 @@ from .question import AssessmentQuestion, AssessmentQuestionType
 from .section import AssessmentSection
 from .question_score import AssessmentQuestionScore
 from .submission import AssessmentSubmission
+from .subject_teacher_feedback import SubjectTeacherFeedback
 
 __all__ = [
     "Assessment",
@@ -29,4 +30,5 @@ __all__ = [
     "Evidence",
     "AINarrativeReport",
     "AINarrativeReportHistory",
+    "SubjectTeacherFeedback",
 ]

@@ -247,3 +247,13 @@ export async function listPublishedAINarrativeReports(params: { student?: string
 export async function downloadPublishedAINarrativePdf(id: string) {
   return downloadPdf(`/reports/ai-narrative/${id}/pdf/`, {});
 }
+
+export interface SubjectFeedbackItem { id:string; enrollment:string; teacher_subject:string; subject:string; teacher_name:string; strengths:string; areas_for_improvement:string; recommendations:string; status:'DRAFT'|'PUBLISHED'; published_at:string|null; }
+export interface SubjectFeedbackData { enrollment:string; assignments:Array<{id:string;subject:string;teacher_name:string}>; results:SubjectFeedbackItem[]; }
+export async function listSubjectTeacherFeedback(params:{student:string;academicYear:string;term:string}) {
+ const query=new URLSearchParams({student:params.student,academic_year:params.academicYear,term:params.term});
+ return jsonRequest(`/reports/subject-feedback/?${query.toString()}`) as Promise<SubjectFeedbackData>;
+}
+export async function saveSubjectTeacherFeedback(payload:{enrollment:string;teacher_subject:string;strengths:string;areas_for_improvement:string;recommendations:string;status:'DRAFT'|'PUBLISHED'}) {
+ return jsonRequest('/reports/subject-feedback/',{method:'POST',body:JSON.stringify(payload)}) as Promise<SubjectFeedbackItem>;
+}

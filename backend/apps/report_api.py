@@ -1,4 +1,5 @@
 from io import BytesIO
+from xml.sax.saxutils import escape
 
 from django.db.models import Avg
 from django.http import FileResponse, JsonResponse
@@ -8,7 +9,7 @@ from reportlab.lib.units import mm
 from reportlab.platypus import Spacer, Paragraph
 
 from apps.academics.models import AcademicYear, Term
-from apps.assessments.models import AssessmentEvaluation, AssessmentSubmission, CompetencyEvaluation
+from apps.assessments.models import AssessmentEvaluation, AssessmentSubmission, CompetencyEvaluation, SubjectTeacherFeedback
 from apps.assessments.permissions import UserRole, get_user_role, get_user_school, teacher_can_access_enrollment
 from apps.attendance.models import AttendanceRecord
 from apps.enrollment.models import Enrollment
@@ -208,6 +209,22 @@ class StudentReportView(views.APIView):
             subject_data_table.append(["No published subject results", "—", "0"])
         story.append(data_table(subject_data_table, [85 * mm, 35 * mm, 40 * mm], center_from=1))
         story.append(Paragraph("Subject averages are the arithmetic mean of the learner's published assessment percentages for each subject in this term. They are not weighted by assessment maximum score.", styles["small"]))
+        published_feedback = SubjectTeacherFeedback.objects.filter(
+            enrollment=enrollment,
+            status=SubjectTeacherFeedback.Status.PUBLISHED,
+            is_deleted=False,
+        ).select_related("teacher_subject__subject", "teacher__user")
+        if published_feedback.exists():
+            story.append(Paragraph("Subject Teacher Feedback", styles["heading"]))
+            for feedback_item in published_feedback:
+                story.append(Paragraph(escape(feedback_item.teacher_subject.subject.name), styles["heading"]))
+                for label, value in (
+                    ("Strengths", feedback_item.strengths),
+                    ("Areas for Improvement", feedback_item.areas_for_improvement),
+                    ("Recommendations", feedback_item.recommendations),
+                ):
+                    if value.strip():
+                        story.append(Paragraph(f"<b>{label}:</b> {value.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')}", styles["body"]))
         story.append(Paragraph("Assessment Results", styles["heading"]))
         result_data = [["Assessment", "Subject", "Date", "Score"]]
         for submission in submissions:

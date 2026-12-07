@@ -12,6 +12,7 @@ from apps.competency_report_api import CompetencyOutcomesReportView
 from apps.consolidated_report_api import ConsolidatedReportView
 from apps.portfolio_report_api import PortfolioEvidenceReportView
 from apps.report_api import StudentReportView
+from apps.assessments.subject_feedback_api import SubjectTeacherFeedbackView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -33,6 +34,7 @@ urlpatterns = [
     path("api/", include("apps.notifications.api_urls")),
     path("api/", include("apps.analytics_urls")),
     path("api/reports/student/", StudentReportView.as_view(), name="student-report"),
+    path("api/reports/subject-feedback/", SubjectTeacherFeedbackView.as_view(), name="subject-teacher-feedback"),
     path("api/reports/class/", ClassReportView.as_view(), name="class-report"),
     path("api/reports/attendance/", AttendanceReportView.as_view(), name="attendance-report"),
     path("api/reports/assessments/", AssessmentResultsReportView.as_view(), name="assessment-results-report"),
