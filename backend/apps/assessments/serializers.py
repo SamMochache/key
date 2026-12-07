@@ -8,6 +8,7 @@ from .models import (
     AssessmentEvaluation,
     AssessmentQuestion,
     AssessmentQuestionType,
+    AssessmentQuestionScore,
     AssessmentSection,
     AssessmentSubmission,
     CompetencyEvaluation,
@@ -117,6 +118,7 @@ class AssessmentSectionStudentSerializer(serializers.ModelSerializer):
 
 
 class AssessmentQuestionSerializer(serializers.ModelSerializer):
+    section_title = serializers.CharField(source="section.title", read_only=True, allow_null=True)
     correct_option_index = serializers.IntegerField(required=False, allow_null=True)
 
     def validate(self, attrs):
@@ -176,16 +178,18 @@ class AssessmentQuestionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AssessmentQuestion
-        fields = ["id", "assessment", "section", "prompt", "question_type", "options", "correct_option_index", "expected_answer", "points", "sequence"]
+        fields = ["id", "assessment", "section", "section_title", "prompt", "question_type", "options", "correct_option_index", "expected_answer", "points", "sequence"]
         read_only_fields = ["id"]
 
 
 class AssessmentQuestionStudentSerializer(serializers.ModelSerializer):
     """Student-safe paper question; never returns answer keys or expected answers."""
 
+    section_title = serializers.CharField(source="section.title", read_only=True, allow_null=True)
+
     class Meta:
         model = AssessmentQuestion
-        fields = ["id", "assessment", "section", "prompt", "question_type", "options", "points", "sequence"]
+        fields = ["id", "assessment", "section", "section_title", "prompt", "question_type", "options", "points", "sequence"]
         read_only_fields = fields
 
 
@@ -334,6 +338,28 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"enrollment": "You can only use your own enrollment."})
             if assessment is not None and assessment.status != "PUBLISHED":
                 raise serializers.ValidationError({"assessment": "Only published assessments accept submissions."})
+            if assessment is not None and assessment.assessment_type == "EXAM":
+                questions = list(assessment.questions.all())
+                answers = attrs.get("answers")
+                if not questions:
+                    raise serializers.ValidationError({"assessment": "This examination has no questions."})
+                if not isinstance(answers, dict):
+                    raise serializers.ValidationError({"answers": "Provide an answer for every examination question."})
+                expected_ids = {str(question.id) for question in questions}
+                if set(answers) != expected_ids:
+                    raise serializers.ValidationError({"answers": "Answers must match the questions in this examination exactly."})
+                for question in questions:
+                    answer = answers.get(str(question.id))
+                    if question.question_type in {"MULTIPLE_CHOICE", "TRUE_FALSE"}:
+                        if type(answer) is not int or answer < 0 or answer >= len(question.options):
+                            raise serializers.ValidationError({"answers": f"Choose a valid option for question {question.sequence}."})
+                    elif question.question_type in {"SHORT_ANSWER", "LONG_ANSWER", "FILE_UPLOAD"}:
+                        if not isinstance(answer, str) or not answer.strip():
+                            raise serializers.ValidationError({"answers": f"Enter a response for question {question.sequence}."})
+                    else:
+                        raise serializers.ValidationError({"answers": f"Unsupported response type for question {question.sequence}."})
+                if any(question.question_type == "FILE_UPLOAD" for question in questions) and not (attrs.get("submission_file") or getattr(self.instance, "submission_file", None)):
+                    raise serializers.ValidationError({"submission_file": "This examination includes a file-response question. Attach the learner's response document."})
             if assessment is not None and assessment.assessment_type == "QUIZ":
                 answers = attrs.get("answers")
                 questions = list(assessment.questions.all())
@@ -361,6 +387,8 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
         user = getattr(request, "user", None)
         if get_user_role(user) == UserRole.STUDENT:
             extra_kwargs.update({"status": {"read_only": True}, "teacher_notes": {"read_only": True}})
+        else:
+            extra_kwargs.update({"answers": {"read_only": True}})
         return extra_kwargs
 
     class Meta:
@@ -374,6 +402,60 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
             "submitted_by", "created_at", "updated_at", "is_late", "auto_score", "auto_graded", "assessment_title", "assessment_type",
             "assessment_due_date", "assessment_status", "assessment_topic", "subject_name", "classroom_name", "academic_year_name", "term_name",
         ]
+
+
+class AssessmentQuestionScoreSerializer(serializers.ModelSerializer):
+    question_prompt = serializers.CharField(source="question.prompt", read_only=True)
+    question_sequence = serializers.IntegerField(source="question.sequence", read_only=True)
+    question_points = serializers.DecimalField(source="question.points", max_digits=6, decimal_places=2, read_only=True)
+    marked_by_name = serializers.CharField(source="marked_by.full_name", read_only=True)
+
+    def validate(self, attrs):
+        submission = attrs.get("submission", getattr(self.instance, "submission", None))
+        question = attrs.get("question", getattr(self.instance, "question", None))
+        score = attrs.get("score", getattr(self.instance, "score", None))
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        role = get_user_role(user)
+
+        if submission is None or question is None:
+            raise serializers.ValidationError("A submission and question are required.")
+        if submission.assessment_id != question.assessment_id:
+            raise serializers.ValidationError({"question": "This question does not belong to the submitted assessment."})
+        if submission.assessment.assessment_type != "EXAM":
+            raise serializers.ValidationError({"submission": "Question-level manual marking is currently for examinations."})
+        if submission.status not in {"SUBMITTED", "GRADED"}:
+            raise serializers.ValidationError({"submission": "Only submitted examination attempts can be marked."})
+        if score is None or score < 0 or score > question.points:
+            raise serializers.ValidationError({"score": f"The mark must be between 0 and {question.points}."})
+        if submission.assessment.teacher.school_id != submission.enrollment.student.school_id:
+            raise serializers.ValidationError({"submission": "The assessment and learner must belong to the same institution."})
+
+        school = get_user_school(user)
+        if school is not None and submission.enrollment.student.school_id != school.id:
+            raise serializers.ValidationError({"submission": "You cannot mark work from another institution."})
+        if role == UserRole.TEACHER:
+            teacher = getattr(user, "teacher_profile", None)
+            if teacher is None or submission.assessment.teacher_id != teacher.id:
+                raise serializers.ValidationError({"submission": "You can only mark your own examinations."})
+        if getattr(getattr(submission, "evaluation", None), "published", False):
+            raise serializers.ValidationError({"submission": "Published results must be reopened before marks can be changed."})
+        if self.instance is not None and (
+            submission.id != self.instance.submission_id
+            or question.id != self.instance.question_id
+        ):
+            raise serializers.ValidationError("A question score cannot be moved to another attempt or question.")
+        return attrs
+
+    class Meta:
+        model = AssessmentQuestionScore
+        fields = [
+            "id", "submission", "question", "question_prompt", "question_sequence",
+            "question_points", "score", "feedback", "marked_by", "marked_by_name",
+            "marked_at", "created_at", "updated_at",
+        ]
+        read_only_fields = ["id", "marked_by", "marked_at", "created_at", "updated_at",
+                            "question_prompt", "question_sequence", "question_points", "marked_by_name"]
 
 
 class CriterionScoreSerializer(serializers.ModelSerializer):
@@ -429,6 +511,7 @@ class CompetencyEvaluationSerializer(serializers.ModelSerializer):
 
 
 class AssessmentEvaluationSerializer(serializers.ModelSerializer):
+    question_scores = AssessmentQuestionScoreSerializer(source="submission.question_scores", many=True, read_only=True)
     criterion_scores = CriterionScoreSerializer(many=True, read_only=True)
     competency_evaluations = CompetencyEvaluationSerializer(many=True, read_only=True)
     student_name = serializers.CharField(source="submission.enrollment.student.user.full_name", read_only=True)
@@ -455,7 +538,7 @@ class AssessmentEvaluationSerializer(serializers.ModelSerializer):
         model = AssessmentEvaluation
         fields = [
             "id", "submission", "student_name", "total_score", "percentage",
-            "narrative_feedback", "published", "published_at", "criterion_scores",
+            "narrative_feedback", "published", "published_at", "criterion_scores", "question_scores",
             "competency_evaluations", "created_at", "updated_at",
         ]
         read_only_fields = ["total_score", "percentage", "published", "published_at", "created_at", "updated_at"]

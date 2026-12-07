@@ -10,7 +10,7 @@ from rest_framework.exceptions import ValidationError
 from apps.assessments.evidence_api_views import EvidenceAccessPermission, EvidenceViewSet
 from apps.assessments.api_views import AssessmentSubmissionViewSet
 from apps.assessments.evidence_serializers import EvidenceSerializer
-from apps.assessments.serializers import AssessmentQuestionSerializer, AssessmentQuestionStudentSerializer, AssessmentSerializer, AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, CriterionScoreSerializer, RubricCriterionSerializer
+from apps.assessments.serializers import AssessmentQuestionScoreSerializer, AssessmentQuestionSerializer, AssessmentQuestionStudentSerializer, AssessmentSerializer, AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, CriterionScoreSerializer, RubricCriterionSerializer
 from apps.assessments.competency_api_views import CompetencyViewSet
 from apps.assessments.permissions import EvaluationAccessPermission, TeacherOrAdmin, UserRole, teacher_can_access_classroom
 from core.constants.assessment import SubmissionStatus
@@ -519,4 +519,105 @@ class ExaminationPaperSerializerTests(SimpleTestCase):
                 "correct_option_index": None,
                 "points": Decimal("5"),
                 "section": None,
+            })
+
+
+class ExaminationAttemptAndMarkingValidationTests(SimpleTestCase):
+    def setUp(self):
+        self.school = SimpleNamespace(id="school-a")
+        self.assessment = SimpleNamespace(
+            id="exam-a",
+            assessment_type="EXAM",
+            status="PUBLISHED",
+            teacher=SimpleNamespace(id="teacher-a", school_id="school-a"),
+            lesson_session=SimpleNamespace(timetable_entry=SimpleNamespace(classroom_id="class-a")),
+        )
+        self.student = SimpleNamespace(id="student-a")
+        self.enrollment = SimpleNamespace(
+            id="enrollment-a",
+            student_id="student-a",
+            student=SimpleNamespace(id="student-a", school_id="school-a"),
+            classroom_id="class-a",
+        )
+        self.user = SimpleNamespace(student_profile=self.student)
+        self.question = SimpleNamespace(
+            id="question-a",
+            assessment_id="exam-a",
+            question_type="SHORT_ANSWER",
+            options=[],
+            sequence=1,
+            points=Decimal("5"),
+        )
+
+    @patch("apps.assessments.serializers.get_user_school", return_value=SimpleNamespace(id="school-a"))
+    @patch("apps.assessments.serializers.get_user_role", return_value=UserRole.STUDENT)
+    def test_student_exam_answer_validation_accepts_written_response(self, _role, _school):
+        assessment = self.assessment
+        assessment.questions = SimpleNamespace(all=lambda: [self.question])
+        serializer = AssessmentSubmissionSerializer(
+            context={"request": SimpleNamespace(user=self.user)}
+        )
+        validated = serializer.validate({
+            "assessment": assessment,
+            "enrollment": self.enrollment,
+            "answers": {"question-a": "A complete written answer"},
+        })
+        self.assertEqual(validated["answers"]["question-a"], "A complete written answer")
+
+    @patch("apps.assessments.serializers.get_user_school", return_value=SimpleNamespace(id="school-a"))
+    @patch("apps.assessments.serializers.get_user_role", return_value=UserRole.STUDENT)
+    def test_student_exam_must_answer_every_question(self, _role, _school):
+        assessment = self.assessment
+        assessment.questions = SimpleNamespace(all=lambda: [self.question])
+        serializer = AssessmentSubmissionSerializer(
+            context={"request": SimpleNamespace(user=self.user)}
+        )
+        with self.assertRaises(ValidationError):
+            serializer.validate({
+                "assessment": assessment,
+                "enrollment": self.enrollment,
+                "answers": {},
+            })
+
+    @patch("apps.assessments.serializers.get_user_school", return_value=SimpleNamespace(id="school-a"))
+    @patch("apps.assessments.serializers.get_user_role", return_value=UserRole.TEACHER)
+    def test_teacher_cannot_award_more_than_question_maximum(self, _role, _school):
+        submission = SimpleNamespace(
+            id="submission-a",
+            assessment=self.assessment,
+            assessment_id="exam-a",
+            enrollment=self.enrollment,
+            status="SUBMITTED",
+        )
+        user = SimpleNamespace(teacher_profile=SimpleNamespace(id="teacher-a"))
+        serializer = AssessmentQuestionScoreSerializer(
+            context={"request": SimpleNamespace(user=user)}
+        )
+        with self.assertRaises(ValidationError):
+            serializer.validate({
+                "submission": submission,
+                "question": self.question,
+                "score": Decimal("6"),
+            })
+
+    @patch("apps.assessments.serializers.get_user_school", return_value=SimpleNamespace(id="school-a"))
+    @patch("apps.assessments.serializers.get_user_role", return_value=UserRole.TEACHER)
+    def test_question_score_cannot_cross_assessment(self, _role, _school):
+        submission = SimpleNamespace(
+            id="submission-a",
+            assessment=self.assessment,
+            assessment_id="exam-a",
+            enrollment=self.enrollment,
+            status="SUBMITTED",
+        )
+        question = SimpleNamespace(assessment_id="exam-b", points=Decimal("5"))
+        user = SimpleNamespace(teacher_profile=SimpleNamespace(id="teacher-a"))
+        serializer = AssessmentQuestionScoreSerializer(
+            context={"request": SimpleNamespace(user=user)}
+        )
+        with self.assertRaises(ValidationError):
+            serializer.validate({
+                "submission": submission,
+                "question": question,
+                "score": Decimal("4"),
             })

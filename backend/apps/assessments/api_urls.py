@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 from .api_views import (
     AssessmentEvaluationViewSet,
     AssessmentQuestionViewSet,
+    AssessmentQuestionScoreViewSet,
     AssessmentSectionViewSet,
     AssessmentSubmissionViewSet,
     AssessmentViewSet,
@@ -18,6 +19,7 @@ from .evidence_api_views import EvidenceViewSet
 router = DefaultRouter()
 router.register("assessments", AssessmentViewSet, basename="assessment")
 router.register("assessment-questions", AssessmentQuestionViewSet, basename="assessment-question")
+router.register("assessment-question-scores", AssessmentQuestionScoreViewSet, basename="assessment-question-score")
 router.register("assessment-sections", AssessmentSectionViewSet, basename="assessment-section")
 router.register("submissions", AssessmentSubmissionViewSet, basename="assessment-submission")
 router.register("rubrics", RubricViewSet, basename="rubric")
