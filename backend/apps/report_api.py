@@ -179,7 +179,7 @@ class StudentReportView(views.APIView):
                 change = current - previous
                 return f"{change:+.1f} percentage points"
             comparison_data = [
-                ["Measure", previous_summary["term"].name, enrollment.term.name, "Change"],
+                ["Measure", f"Term {previous_summary['term'].term_number}", f"Term {enrollment.term.term_number}", "Change"],
                 [
                     "Assessment average",
                     f'{previous_summary["average"]:.1f}%' if previous_summary["average"] is not None else "—",
