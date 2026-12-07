@@ -77,8 +77,30 @@ class StudentReportView(views.APIView):
         total_attendance = attendance.count()
         present = attendance.filter(status__in=["PRESENT", "LATE"]).count()
         attendance_rate = round((present / total_attendance) * 100, 1) if total_attendance else None
-        scores = [float(value) for value in submissions.values_list("evaluation__percentage", flat=True) if value is not None]
+        submission_rows = list(submissions)
+        scores = [
+            float(item.evaluation.percentage)
+            for item in submission_rows
+            if item.evaluation.percentage is not None
+        ]
         overall_average = round(sum(scores) / len(scores), 1) if scores else None
+
+        # Subject averages are calculated only from published assessment results.
+        # Each assessment contributes equally; this is not a weighted course grade.
+        subject_scores = {}
+        for submission in submission_rows:
+            subject = submission.assessment.lesson_session.timetable_entry.teacher_subject.subject.name
+            percentage = submission.evaluation.percentage
+            if percentage is not None:
+                subject_scores.setdefault(subject, []).append(float(percentage))
+        subject_rows = [
+            (
+                name,
+                round(sum(values) / len(values), 1),
+                len(values),
+            )
+            for name, values in sorted(subject_scores.items(), key=lambda item: item[0].casefold())
+        ]
         competencies = CompetencyEvaluation.objects.filter(evaluation__submission__enrollment_id__in=enrollment_ids, evaluation__published=True).select_related("competency")
         competency_data = {}
         for item in competencies:
@@ -103,7 +125,17 @@ class StudentReportView(views.APIView):
             ["Academic Year", enrollment.academic_year.name, "Term", f"Term {enrollment.term.term_number}"],
         ], [28 * mm, 67 * mm, 28 * mm, 57 * mm]))
         story.append(Spacer(1, 5 * mm))
-        story.append(summary_table(["Overall Average", f"{overall_average:.1f}%" if overall_average is not None else "—", "Attendance", f"{attendance_rate:.1f}%" if attendance_rate is not None else "—", "Assessments", str(len(submissions))], [31 * mm, 27 * mm, 25 * mm, 27 * mm, 28 * mm, 42 * mm]))
+        story.append(summary_table(["Overall Average", f"{overall_average:.1f}%" if overall_average is not None else "—", "Attendance", f"{attendance_rate:.1f}%" if attendance_rate is not None else "—", "Assessments", str(len(submission_rows))], [31 * mm, 27 * mm, 25 * mm, 27 * mm, 28 * mm, 42 * mm]))
+        story.append(Paragraph("Subject Performance", styles["heading"]))
+        subject_data_table = [["Subject", "Average", "Published Assessments"]]
+        subject_data_table.extend([
+            [name, f"{average:.1f}%", str(count)]
+            for name, average, count in subject_rows
+        ])
+        if len(subject_data_table) == 1:
+            subject_data_table.append(["No published subject results", "—", "0"])
+        story.append(data_table(subject_data_table, [85 * mm, 35 * mm, 40 * mm], center_from=1))
+        story.append(Paragraph("Subject averages are the arithmetic mean of the learner's published assessment percentages for each subject in this term. They are not weighted by assessment maximum score.", styles["small"]))
         story.append(Paragraph("Assessment Results", styles["heading"]))
         result_data = [["Assessment", "Subject", "Date", "Score"]]
         for submission in submissions:
