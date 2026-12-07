@@ -2,13 +2,13 @@ import { API_BASE_URL, getAccessToken, setTokens } from './api';
 
 export type AssessmentStatus = 'DRAFT' | 'PUBLISHED' | 'CLOSED';
 export type SubmissionStatus = 'DRAFT' | 'SUBMITTED' | 'RETURNED' | 'GRADED';
-export interface ApiAssessment { id:string; lesson_session:string; lesson_session_title:string; teacher:string; teacher_name:string; title:string; description:string; assessment_type:string; status:AssessmentStatus; due_date:string|null; maximum_score:string|null; allow_resubmission:boolean; assignment_file:string|null; rubric?:ApiRubric|null; created_at:string; updated_at:string; }
+export interface ApiAssessment { id:string; lesson_session:string; lesson_session_title:string; teacher:string; teacher_name:string; subject_name:string; classroom_name:string; topic:string; title:string; description:string; assessment_type:string; status:AssessmentStatus; due_date:string|null; maximum_score:string|null; allow_resubmission:boolean; assignment_file:string|null; rubric?:ApiRubric|null; created_at:string; updated_at:string; }
 export interface ApiRubricCriterion { id:string; title:string; description:string; maximum_score:string; sequence:number; }
 export interface ApiRubric { id:string; title:string; description:string; criteria:ApiRubricCriterion[]; }
 export interface ApiQuestion { id:string; assessment:string; prompt:string; options:string[]; points:string; sequence:number; }
-export interface ApiSubmission { id:string; assessment:string; enrollment:string; student_name:string; admission_number:string; submitted_at:string|null; submission_text:string; submission_file:string|null; submission_url:string; answers:Record<string,number>; auto_score:string|null; auto_graded:boolean; status:SubmissionStatus; is_late:boolean; teacher_notes:string; submitted_by:string; created_at:string; updated_at:string; }
+export interface ApiSubmission { id:string; assessment:string; enrollment:string; student_name:string; admission_number:string; assessment_topic:string; subject_name:string; classroom_name:string; academic_year_name:string; term_name:string; submitted_at:string|null; submission_text:string; submission_file:string|null; submission_url:string; answers:Record<string,number>; auto_score:string|null; auto_graded:boolean; status:SubmissionStatus; is_late:boolean; teacher_notes:string; submitted_by:string; created_at:string; updated_at:string; }
 export interface ApiEvaluation { id:string; submission:string; student_name:string; total_score:string|null; percentage:string|null; narrative_feedback:string; published:boolean; published_at:string|null; criterion_scores:ApiCriterionScore[]; competency_evaluations:unknown[]; }
-export interface ApiCriterionScore { id:string; evaluation:string; criterion:string; score:string|null; feedback:string; }
+export interface ApiCriterionScore { id:string; evaluation:string; criterion:string; criterion_title:string; criterion_maximum_score:string; score:string|null; feedback:string; }
 interface Paginated<T>{results:T[];count:number;next:string|null;previous:string|null;}
 
 async function refreshAccessToken() {
