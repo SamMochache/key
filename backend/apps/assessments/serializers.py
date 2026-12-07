@@ -335,6 +335,28 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"enrollment": "You can only use your own enrollment."})
             if assessment is not None and assessment.status != "PUBLISHED":
                 raise serializers.ValidationError({"assessment": "Only published assessments accept submissions."})
+            if assessment is not None and assessment.assessment_type == "EXAM":
+                questions = list(assessment.questions.all())
+                answers = attrs.get("answers")
+                if not questions:
+                    raise serializers.ValidationError({"assessment": "This examination has no questions."})
+                if not isinstance(answers, dict):
+                    raise serializers.ValidationError({"answers": "Provide an answer for every examination question."})
+                expected_ids = {str(question.id) for question in questions}
+                if set(answers) != expected_ids:
+                    raise serializers.ValidationError({"answers": "Answers must match the questions in this examination exactly."})
+                for question in questions:
+                    answer = answers.get(str(question.id))
+                    if question.question_type in {"MULTIPLE_CHOICE", "TRUE_FALSE"}:
+                        if type(answer) is not int or answer < 0 or answer >= len(question.options):
+                            raise serializers.ValidationError({"answers": f"Choose a valid option for question {question.sequence}."})
+                    elif question.question_type in {"SHORT_ANSWER", "LONG_ANSWER", "FILE_UPLOAD"}:
+                        if not isinstance(answer, str) or not answer.strip():
+                            raise serializers.ValidationError({"answers": f"Enter a response for question {question.sequence}."})
+                    else:
+                        raise serializers.ValidationError({"answers": f"Unsupported response type for question {question.sequence}."})
+                if any(question.question_type == "FILE_UPLOAD" for question in questions) and not (attrs.get("submission_file") or getattr(self.instance, "submission_file", None)):
+                    raise serializers.ValidationError({"submission_file": "This examination includes a file-response question. Attach the learner's response document."})
             if assessment is not None and assessment.assessment_type == "QUIZ":
                 answers = attrs.get("answers")
                 questions = list(assessment.questions.all())
@@ -411,7 +433,7 @@ class AssessmentQuestionScoreSerializer(serializers.ModelSerializer):
             teacher = getattr(user, "teacher_profile", None)
             if teacher is None or submission.assessment.teacher_id != teacher.id:
                 raise serializers.ValidationError({"submission": "You can only mark your own examinations."})
-        if submission.assessment.evaluations.filter(published=True).exists():
+        if getattr(getattr(submission, "evaluation", None), "published", False):
             raise serializers.ValidationError({"submission": "Published results must be reopened before marks can be changed."})
         if self.instance is not None and (
             submission.id != self.instance.submission_id
