@@ -9,7 +9,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { useApp } from '../context/AppContext';
 import { listAcademicYears, listStudents, listTerms, type ApiAcademicYear, type ApiStudent, type ApiTerm } from '../lib/api';
 import { listAINarrativeReportHistory, type AINarrativeHistoryItem } from '../lib/aiNarrativeHistoryApi';
-import { downloadPublishedAINarrativePdf, generateAINarrativeReport, listAINarrativeReports, publishAINarrativeReport, saveAINarrativeReport, type AINarrativeResponse } from '../lib/reportsApi';
+import { downloadPublishedAINarrativePdf, generateAINarrativeReport, listAINarrativeReports, publishAINarrativeReport, saveAINarrativeReport, listSubjectTeacherFeedback, saveSubjectTeacherFeedback, type AINarrativeResponse, type SubjectFeedbackData, type SubjectFeedbackItem } from '../lib/reportsApi';
 
 export function AIReports() {
   const { t, language } = useApp();
@@ -31,6 +31,9 @@ export function AIReports() {
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState('');
+  const [subjectFeedback, setSubjectFeedback] = useState<SubjectFeedbackData | null>(null);
+  const [subjectDrafts, setSubjectDrafts] = useState<Record<string, { strengths:string; areas_for_improvement:string; recommendations:string; status:'DRAFT'|'PUBLISHED' }>>({});
+  const [savingSubject, setSavingSubject] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -106,6 +109,26 @@ export function AIReports() {
       .finally(() => { if (!cancelled) setHistoryLoading(false); });
     return () => { cancelled = true; };
   }, [result]);
+
+  useEffect(() => {
+    if (!student || !year || !term) { setSubjectFeedback(null); setSubjectDrafts({}); return; }
+    let cancelled=false;
+    listSubjectTeacherFeedback({student,academicYear:year,term}).then((data)=>{
+      if(cancelled)return; setSubjectFeedback(data);
+      const drafts:Record<string,{strengths:string;areas_for_improvement:string;recommendations:string;status:'DRAFT'|'PUBLISHED'}>={};
+      data.assignments.forEach((assignment)=>{const saved=data.results.find((item)=>item.teacher_subject===assignment.id);drafts[assignment.id]={strengths:saved?.strengths||'',areas_for_improvement:saved?.areas_for_improvement||'',recommendations:saved?.recommendations||'',status:saved?.status||'DRAFT'};});
+      setSubjectDrafts(drafts);
+    }).catch((err)=>{if(!cancelled)setError(err instanceof Error?err.message:'Unable to load subject feedback.');});
+    return ()=>{cancelled=true;};
+  },[student,year,term]);
+  const updateSubjectDraft=(id:string,field:'strengths'|'areas_for_improvement'|'recommendations',value:string)=>setSubjectDrafts((current)=>({...current,[id]:{...current[id],[field]:value}}));
+  const saveSubjectDraft=async(id:string,status:'DRAFT'|'PUBLISHED')=>{
+    if(!subjectFeedback||!subjectDrafts[id])return;setSavingSubject(id);setError('');
+    try{const saved=await saveSubjectTeacherFeedback({enrollment:subjectFeedback.enrollment,teacher_subject:id,...subjectDrafts[id],status});
+      setSubjectFeedback((current)=>current?{...current,results:[...current.results.filter((item)=>item.teacher_subject!==id),saved]}:current);
+      setSubjectDrafts((current)=>({...current,[id]:{...current[id],status:saved.status}}));
+    }catch(err){setError(err instanceof Error?err.message:'Unable to save subject feedback.');}finally{setSavingSubject('');}
+  };
 
   const generate = async () => {
     setError('');
@@ -207,6 +230,22 @@ export function AIReports() {
           {result && <Card className="p-6 no-print"><div className="flex items-center gap-2 mb-4"><HistoryIcon className="h-5 w-5 text-brand-600" /><div><h3 className="font-display font-bold text-slate-800 dark:text-slate-100">{t('aiReports.reportHistory')}</h3><p className="text-xs text-slate-400">{t('aiReports.historyDescription')}</p></div></div>{historyLoading ? <div className="flex items-center gap-2 text-sm text-slate-400"><Loader2Icon className="h-4 w-4 animate-spin" />{t('aiReports.loadingHistory')}</div> : history.length === 0 ? <p className="text-sm text-slate-400">{t('aiReports.noHistory')}</p> : <div className="space-y-3">{history.map((item) => <div key={item.id} className="flex gap-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-3"><div className="mt-0.5"><Badge tone={item.action === 'PUBLISHED' ? 'emerald' : item.action === 'GENERATED' ? 'warm' : 'brand'}>{item.action}</Badge></div><div className="min-w-0 flex-1"><p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{item.actor.name}</p><p className="text-xs text-slate-400 mt-0.5">{new Date(item.occurred_at).toLocaleString(language === 'ko' ? 'ko-KR' : 'en')}{item.model ? ` · ${item.model}` : ''}</p></div></div>)}</div>}</Card>}
         </div>
       </div>
+      {subjectFeedback && subjectFeedback.assignments.length>0 && <Card className="mt-6 p-6">
+        <h3 className="font-display font-bold text-slate-800 dark:text-slate-100 mb-1">Subject Teacher Feedback</h3>
+        <p className="text-sm text-slate-500 mb-5">Teachers can write feedback only for their own assigned subjects. Published comments appear in the learner's academic PDF report.</p>
+        <div className="space-y-5">{subjectFeedback.assignments.map((assignment)=>{
+          const draft=subjectDrafts[assignment.id];if(!draft)return null;
+          return <section key={assignment.id} className="rounded-2xl border border-slate-200 dark:border-slate-700 p-4">
+            <div className="flex justify-between gap-2 mb-3"><div><h4 className="font-semibold">{assignment.subject}</h4><p className="text-xs text-slate-400">{assignment.teacher_name}</p></div><Badge tone={draft.status==='PUBLISHED'?'emerald':'warm'}>{draft.status}</Badge></div>
+            <div className="grid gap-3">
+              <Field label="Strengths"><textarea value={draft.strengths} onChange={(e)=>updateSubjectDraft(assignment.id,'strengths',e.target.value)} rows={2} maxLength={10000} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-sm" placeholder="What is the learner doing well?" /></Field>
+              <Field label="Areas for improvement"><textarea value={draft.areas_for_improvement} onChange={(e)=>updateSubjectDraft(assignment.id,'areas_for_improvement',e.target.value)} rows={2} maxLength={10000} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-sm" placeholder="Which skills or concepts need more attention?" /></Field>
+              <Field label="Recommendations"><textarea value={draft.recommendations} onChange={(e)=>updateSubjectDraft(assignment.id,'recommendations',e.target.value)} rows={2} maxLength={10000} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-sm" placeholder="Practical next steps for the learner and parent." /></Field>
+            </div>
+            <div className="flex justify-end gap-2 mt-3"><Button variant="secondary" disabled={savingSubject===assignment.id} onClick={()=>saveSubjectDraft(assignment.id,'DRAFT')}>Save draft</Button><Button disabled={savingSubject===assignment.id} onClick={()=>saveSubjectDraft(assignment.id,'PUBLISHED')}>{savingSubject===assignment.id?<Loader2Icon className="h-4 w-4 animate-spin" />:<SendIcon className="h-4 w-4" />} Publish feedback</Button></div>
+          </section>;
+        })}</div>
+      </Card>}
     </div>
   );
 }
