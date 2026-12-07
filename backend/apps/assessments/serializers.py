@@ -321,7 +321,8 @@ class CriterionScoreSerializer(serializers.ModelSerializer):
         score = attrs.get("score", getattr(self.instance, "score", None))
         if evaluation is not None and criterion is not None:
             assessment = evaluation.submission.assessment
-            if not hasattr(assessment, "rubric") or criterion.rubric_id != assessment.rubric_id:
+            rubric = getattr(assessment, "rubric", None)
+            if rubric is None or criterion.rubric_id != rubric.id:
                 raise serializers.ValidationError({"criterion": "The criterion must belong to the assessment rubric."})
         if score is not None and score < 0:
             raise serializers.ValidationError({"score": "Score cannot be negative."})
