@@ -168,6 +168,8 @@ class RubricSerializer(serializers.ModelSerializer):
 class AssessmentSerializer(serializers.ModelSerializer):
     rubric = RubricSerializer(read_only=True)
     teacher_name = serializers.CharField(source="teacher.user.full_name", read_only=True)
+    subject_name = serializers.CharField(source="lesson_session.timetable_entry.teacher_subject.subject.name", read_only=True)
+    classroom_name = serializers.CharField(source="lesson_session.timetable_entry.classroom.name", read_only=True)
     lesson_session_title = serializers.SerializerMethodField()
 
     def get_lesson_session_title(self, obj):
@@ -222,8 +224,8 @@ class AssessmentSerializer(serializers.ModelSerializer):
         model = Assessment
         extra_kwargs = {"teacher": {"required": False}}
         fields = [
-            "id", "lesson_session", "lesson_session_title", "teacher", "teacher_name",
-            "title", "description", "assessment_type", "status", "due_date",
+            "id", "lesson_session", "lesson_session_title", "teacher", "teacher_name", "subject_name", "classroom_name",
+            "topic", "title", "description", "assessment_type", "status", "due_date",
             "maximum_score", "allow_resubmission", "assignment_file", "rubric", "created_at", "updated_at",
         ]
         read_only_fields = ["created_at", "updated_at"]
@@ -233,6 +235,11 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
     student_name = serializers.CharField(source="enrollment.student.user.full_name", read_only=True)
     admission_number = serializers.CharField(source="enrollment.student.admission_number", read_only=True)
     assessment_title = serializers.CharField(source="assessment.title", read_only=True)
+    assessment_topic = serializers.CharField(source="assessment.topic", read_only=True)
+    subject_name = serializers.CharField(source="assessment.lesson_session.timetable_entry.teacher_subject.subject.name", read_only=True)
+    classroom_name = serializers.CharField(source="enrollment.classroom.name", read_only=True)
+    academic_year_name = serializers.CharField(source="enrollment.academic_year.name", read_only=True)
+    term_name = serializers.CharField(source="enrollment.term.name", read_only=True)
     assessment_type = serializers.CharField(source="assessment.assessment_type", read_only=True)
     assessment_due_date = serializers.DateField(source="assessment.due_date", read_only=True)
     assessment_status = serializers.CharField(source="assessment.status", read_only=True)
@@ -304,17 +311,19 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
     class Meta:
         model = AssessmentSubmission
         fields = [
-            "id", "assessment", "assessment_title", "assessment_type", "assessment_due_date", "assessment_status",
+            "id", "assessment", "assessment_title", "assessment_topic", "subject_name", "classroom_name", "academic_year_name", "term_name", "assessment_type", "assessment_due_date", "assessment_status",
             "enrollment", "student_name", "admission_number", "submitted_at", "submission_text", "submission_file",
             "submission_url", "answers", "auto_score", "auto_graded", "status", "is_late", "teacher_notes", "submitted_by", "created_at", "updated_at",
         ]
         read_only_fields = [
             "submitted_by", "created_at", "updated_at", "is_late", "auto_score", "auto_graded", "assessment_title", "assessment_type",
-            "assessment_due_date", "assessment_status",
+            "assessment_due_date", "assessment_status", "assessment_topic", "subject_name", "classroom_name", "academic_year_name", "term_name",
         ]
 
 
 class CriterionScoreSerializer(serializers.ModelSerializer):
+    criterion_title = serializers.CharField(source="criterion.title", read_only=True)
+    criterion_maximum_score = serializers.DecimalField(source="criterion.maximum_score", max_digits=6, decimal_places=2, read_only=True)
     def validate(self, attrs):
         evaluation = attrs.get("evaluation", getattr(self.instance, "evaluation", None))
         criterion = attrs.get("criterion", getattr(self.instance, "criterion", None))
@@ -337,7 +346,7 @@ class CriterionScoreSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CriterionScore
-        fields = ["id", "evaluation", "criterion", "score", "feedback", "created_at", "updated_at"]
+        fields = ["id", "evaluation", "criterion", "criterion_title", "criterion_maximum_score", "score", "feedback", "created_at", "updated_at"]
         read_only_fields = ["created_at", "updated_at"]
 
 
