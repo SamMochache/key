@@ -85,6 +85,51 @@ class StudentReportView(views.APIView):
         ]
         overall_average = round(sum(scores) / len(scores), 1) if scores else None
 
+        # Compare with the immediately preceding term in the same academic year.
+        # Do not infer a previous result when the learner had no enrollment there.
+        previous_term = Term.objects.filter(
+            academic_year=enrollment.academic_year,
+            term_number__lt=enrollment.term.term_number,
+            is_active=True,
+        ).order_by("-term_number").first()
+        previous_summary = None
+        if previous_term is not None:
+            previous_enrollment = Enrollment.objects.filter(
+                student=student,
+                academic_year=enrollment.academic_year,
+                term=previous_term,
+            ).select_related("term").first()
+            if previous_enrollment is not None:
+                previous_enrollment_ids = Enrollment.objects.filter(
+                    student=student,
+                    academic_year=enrollment.academic_year,
+                    term=previous_term,
+                ).values_list("id", flat=True)
+                previous_submissions = AssessmentSubmission.objects.filter(
+                    enrollment_id__in=previous_enrollment_ids,
+                    assessment__lesson_session__timetable_entry__timetable__term=previous_term,
+                    evaluation__published=True,
+                ).select_related("evaluation")
+                previous_scores = [
+                    float(value)
+                    for value in previous_submissions.values_list("evaluation__percentage", flat=True)
+                    if value is not None
+                ]
+                previous_average = round(sum(previous_scores) / len(previous_scores), 1) if previous_scores else None
+                previous_attendance = AttendanceRecord.objects.filter(enrollment_id__in=previous_enrollment_ids)
+                previous_attendance_total = previous_attendance.count()
+                previous_attendance_present = previous_attendance.filter(status__in=["PRESENT", "LATE"]).count()
+                previous_attendance_rate = (
+                    round((previous_attendance_present / previous_attendance_total) * 100, 1)
+                    if previous_attendance_total else None
+                )
+                previous_summary = {
+                    "term": previous_term,
+                    "average": previous_average,
+                    "attendance": previous_attendance_rate,
+                    "assessments": len(previous_scores),
+                }
+
         # Subject averages are calculated only from published assessment results.
         # Each assessment contributes equally; this is not a weighted course grade.
         subject_scores = {}
@@ -126,6 +171,33 @@ class StudentReportView(views.APIView):
         ], [28 * mm, 67 * mm, 28 * mm, 57 * mm]))
         story.append(Spacer(1, 5 * mm))
         story.append(summary_table(["Overall Average", f"{overall_average:.1f}%" if overall_average is not None else "—", "Attendance", f"{attendance_rate:.1f}%" if attendance_rate is not None else "—", "Assessments", str(len(submission_rows))], [31 * mm, 27 * mm, 25 * mm, 27 * mm, 28 * mm, 42 * mm]))
+        if previous_summary is not None:
+            story.append(Paragraph("Progress Since Previous Term", styles["heading"]))
+            def change_label(current, previous):
+                if current is None or previous is None:
+                    return "Not enough published data"
+                change = current - previous
+                return f"{change:+.1f} percentage points"
+            comparison_data = [
+                ["Measure", f"Term {previous_summary['term'].term_number}", f"Term {enrollment.term.term_number}", "Change"],
+                [
+                    "Assessment average",
+                    f'{previous_summary["average"]:.1f}%' if previous_summary["average"] is not None else "—",
+                    f"{overall_average:.1f}%" if overall_average is not None else "—",
+                    change_label(overall_average, previous_summary["average"]),
+                ],
+                [
+                    "Attendance",
+                    f'{previous_summary["attendance"]:.1f}%' if previous_summary["attendance"] is not None else "—",
+                    f"{attendance_rate:.1f}%" if attendance_rate is not None else "—",
+                    change_label(attendance_rate, previous_summary["attendance"]),
+                ],
+            ]
+            story.append(data_table(comparison_data, [38 * mm, 40 * mm, 40 * mm, 42 * mm]))
+            story.append(Paragraph(
+                "Comparisons use published assessment percentages and recorded attendance for each term. A dash means there is no data to compare; it does not mean zero performance.",
+                styles["small"],
+            ))
         story.append(Paragraph("Subject Performance", styles["heading"]))
         subject_data_table = [["Subject", "Average", "Published Assessments"]]
         subject_data_table.extend([
