@@ -124,7 +124,7 @@ export function AIReports() {
   const updateSubjectDraft=(id:string,field:'strengths'|'areas_for_improvement'|'recommendations',value:string)=>setSubjectDrafts((current)=>({...current,[id]:{...current[id],[field]:value}}));
   const saveSubjectDraft=async(id:string,status:'DRAFT'|'PUBLISHED')=>{
     if(!subjectFeedback||!subjectDrafts[id])return;setSavingSubject(id);setError('');
-    try{const saved=await saveSubjectTeacherFeedback({enrollment:subjectFeedback.enrollment,teacher_subject:id,...subjectDrafts[id],status});
+    try{const saved=await saveSubjectTeacherFeedback({enrollment:subjectFeedback.enrollment,teacher_subject:id,strengths:subjectDrafts[id].strengths,areas_for_improvement:subjectDrafts[id].areas_for_improvement,recommendations:subjectDrafts[id].recommendations,status});
       setSubjectFeedback((current)=>current?{...current,results:[...current.results.filter((item)=>item.teacher_subject!==id),saved]}:current);
       setSubjectDrafts((current)=>({...current,[id]:{...current[id],status:saved.status}}));
     }catch(err){setError(err instanceof Error?err.message:'Unable to save subject feedback.');}finally{setSavingSubject('');}
