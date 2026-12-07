@@ -59,6 +59,10 @@ export function MyGrades() {
               <Badge tone="warm"><Clock3 className="mr-1 inline h-3 w-3"/>{language === 'ko' ? '채점 대기 중' : 'Awaiting grade'}</Badge>}
             </div>
             {grade && <div className="mt-4 space-y-3">
+              {grade.question_scores?.map((item) => <div key={item.id} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+                <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-semibold">{language === 'ko' ? '질문' : 'Question'} {item.question_sequence}: {item.question_prompt}</span><span>{item.score} / {item.question_points}</span></div>
+                {item.feedback && <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{item.feedback}</p>}
+              </div>)}
               {grade.criterion_scores.map((criterion) => <div key={criterion.id} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
                 <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-semibold">{criterion.criterion_title}</span><span>{criterion.score ?? '—'} / {criterion.criterion_maximum_score}</span></div>
                 {criterion.feedback && <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{criterion.feedback}</p>}
