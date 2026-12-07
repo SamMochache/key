@@ -12,7 +12,7 @@ from apps.assessments.api_views import AssessmentSubmissionViewSet
 from apps.assessments.evidence_serializers import EvidenceSerializer
 from apps.assessments.serializers import AssessmentQuestionSerializer, AssessmentQuestionStudentSerializer, AssessmentSerializer, AssessmentSubmissionSerializer, CompetencyEvaluationSerializer, CriterionScoreSerializer, RubricCriterionSerializer
 from apps.assessments.competency_api_views import CompetencyViewSet
-from apps.assessments.permissions import UserRole, teacher_can_access_classroom
+from apps.assessments.permissions import EvaluationAccessPermission, TeacherOrAdmin, UserRole, teacher_can_access_classroom
 from core.constants.assessment import SubmissionStatus
 from decimal import Decimal
 
@@ -412,3 +412,24 @@ class CriterionScoreRubricRelationshipTests(SimpleTestCase):
             })
 
         self.assertIn("score", raised.exception.detail)
+
+
+class EvaluationAccessPermissionTests(SimpleTestCase):
+    @patch("apps.assessments.permissions.get_user_role", return_value=UserRole.STUDENT)
+    def test_student_can_only_read_evaluations(self, _get_role):
+        permission = EvaluationAccessPermission()
+        self.assertTrue(permission.has_permission(SimpleNamespace(user=object(), method="GET"), None))
+        self.assertFalse(permission.has_permission(SimpleNamespace(user=object(), method="POST"), None))
+        self.assertFalse(permission.has_permission(SimpleNamespace(user=object(), method="PATCH"), None))
+
+    @patch("apps.assessments.permissions.get_user_role", return_value=UserRole.TEACHER)
+    def test_teacher_can_manage_evaluations(self, _get_role):
+        self.assertTrue(EvaluationAccessPermission().has_permission(
+            SimpleNamespace(user=object(), method="POST"), None
+        ))
+
+    @patch("apps.assessments.permissions.get_user_role", return_value=UserRole.STUDENT)
+    def test_student_cannot_access_staff_only_rubric_management(self, _get_role):
+        self.assertFalse(TeacherOrAdmin().has_permission(
+            SimpleNamespace(user=object(), method="GET"), None
+        ))

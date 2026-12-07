@@ -70,7 +70,9 @@ class AssessmentViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = Assessment.objects.select_related(
-            "teacher__user", "teacher__school", "lesson_session"
+            "teacher__user", "teacher__school", "lesson_session",
+            "lesson_session__timetable_entry__teacher_subject__subject",
+            "lesson_session__timetable_entry__classroom"
         ).prefetch_related("rubric__criteria")
         role = get_user_role(self.request.user)
         if role == UserRole.STUDENT:
@@ -168,9 +170,12 @@ class AssessmentSubmissionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewS
     def get_queryset(self):
         queryset = AssessmentSubmission.objects.select_related(
             "assessment__teacher__school",
+            "assessment__lesson_session__timetable_entry__teacher_subject__subject",
+            "assessment__lesson_session__timetable_entry__classroom",
             "assessment",
             "enrollment__student__user",
             "enrollment__student__school",
+            "enrollment__classroom",
             "enrollment__academic_year",
             "enrollment__term",
             "submitted_by",
@@ -336,7 +341,10 @@ class AssessmentEvaluationViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewS
         ).prefetch_related("criterion_scores", "competency_evaluations__competency")
         role = get_user_role(self.request.user)
         if role == UserRole.STUDENT:
-            queryset = queryset.filter(submission__enrollment__student__user=self.request.user)
+            queryset = queryset.filter(
+                submission__enrollment__student__user=self.request.user,
+                published=True,
+            )
         else:
             queryset = self.filter_school(queryset, "submission__enrollment__student__school")
             if role == UserRole.TEACHER:
@@ -407,7 +415,13 @@ class CriterionScoreViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
             "evaluation__submission__enrollment__student__school",
         )
         queryset = self.filter_school(queryset, "evaluation__submission__enrollment__student__school")
-        if get_user_role(self.request.user) == UserRole.TEACHER:
+        role = get_user_role(self.request.user)
+        if role == UserRole.STUDENT:
+            queryset = queryset.filter(
+                evaluation__submission__enrollment__student__user=self.request.user,
+                evaluation__published=True,
+            )
+        elif role == UserRole.TEACHER:
             teacher = getattr(self.request.user, "teacher_profile", None)
             if teacher is None:
                 raise PermissionDenied("Teacher profile not found.")
@@ -464,7 +478,13 @@ class CompetencyEvaluationViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewS
             "evaluation__submission__enrollment__student__school",
         )
         queryset = self.filter_school(queryset, "evaluation__submission__enrollment__student__school")
-        if get_user_role(self.request.user) == UserRole.TEACHER:
+        role = get_user_role(self.request.user)
+        if role == UserRole.STUDENT:
+            queryset = queryset.filter(
+                evaluation__submission__enrollment__student__user=self.request.user,
+                evaluation__published=True,
+            )
+        elif role == UserRole.TEACHER:
             teacher = getattr(self.request.user, "teacher_profile", None)
             if teacher is None:
                 raise PermissionDenied("Teacher profile not found.")
