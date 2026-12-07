@@ -455,11 +455,15 @@ class AssessmentEvaluationViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewS
 
     @transaction.atomic
     def _recalculate(self, evaluation):
-        total = evaluation.criterion_scores.aggregate(total=Sum("score"))["total"] or 0
-        maximum = evaluation.submission.assessment.maximum_score
+        submission = evaluation.submission
+        if submission.assessment.assessment_type == "EXAM":
+            total = submission.question_scores.aggregate(total=Sum("score"))["total"] or 0
+        else:
+            total = evaluation.criterion_scores.aggregate(total=Sum("score"))["total"] or 0
+        maximum = submission.assessment.maximum_score
         if maximum is None:
-            maximum = evaluation.submission.assessment.rubric.criteria.aggregate(total=Sum("maximum_score"))["total"] or 0
-
+            rubric = getattr(submission.assessment, "rubric", None)
+            maximum = rubric.criteria.aggregate(total=Sum("maximum_score"))["total"] if rubric else 0
         evaluation.total_score = total
         evaluation.percentage = (total / maximum * 100) if maximum else None
         evaluation.save(update_fields=["total_score", "percentage", "updated_at"])
@@ -467,11 +471,25 @@ class AssessmentEvaluationViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewS
     @action(detail=True, methods=["post"])
     def publish(self, request, pk=None):
         evaluation = self.get_object()
-        if not evaluation.criterion_scores.exists():
+        submission = evaluation.submission
+        has_marks = (
+            submission.question_scores.exists()
+            if submission.assessment.assessment_type == "EXAM"
+            else evaluation.criterion_scores.exists()
+        )
+        if not has_marks:
             return Response(
-                {"detail": "An evaluation must have at least one criterion score before publishing."},
+                {"detail": "An evaluation must have marks before publishing."},
                 status=400,
             )
+        if submission.assessment.assessment_type == "EXAM":
+            question_count = submission.assessment.questions.count()
+            marked_count = submission.question_scores.count()
+            if marked_count != question_count:
+                return Response(
+                    {"detail": "Mark every examination question before publishing the result."},
+                    status=400,
+                )
 
         self._recalculate(evaluation)
         evaluation.published = True
