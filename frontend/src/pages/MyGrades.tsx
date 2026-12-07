@@ -26,7 +26,7 @@ export function MyGrades() {
     return () => { active = false; };
   }, []);
 
-  const evaluationBySubmission = useMemo(() => new Map(evaluations.map((item) => [item.submission, item])), [evaluations]);
+  const evaluationBySubmission = useMemo(() => new Map(evaluations.map((item) => [item.submission, item] as const)), [evaluations]);
   const gradedCount = evaluations.length;
   const average = gradedCount ? Math.round(evaluations.reduce((sum, item) => sum + Number(item.percentage || 0), 0) / gradedCount) : null;
   const ordered = [...submissions].sort((a, b) => (b.submitted_at || b.updated_at).localeCompare(a.submitted_at || a.updated_at));
