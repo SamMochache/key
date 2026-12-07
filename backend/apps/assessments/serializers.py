@@ -506,6 +506,7 @@ class CompetencyEvaluationSerializer(serializers.ModelSerializer):
 
 
 class AssessmentEvaluationSerializer(serializers.ModelSerializer):
+    question_scores = AssessmentQuestionScoreSerializer(source="submission.question_scores", many=True, read_only=True)
     criterion_scores = CriterionScoreSerializer(many=True, read_only=True)
     competency_evaluations = CompetencyEvaluationSerializer(many=True, read_only=True)
     student_name = serializers.CharField(source="submission.enrollment.student.user.full_name", read_only=True)
@@ -532,7 +533,7 @@ class AssessmentEvaluationSerializer(serializers.ModelSerializer):
         model = AssessmentEvaluation
         fields = [
             "id", "submission", "student_name", "total_score", "percentage",
-            "narrative_feedback", "published", "published_at", "criterion_scores",
+            "narrative_feedback", "published", "published_at", "criterion_scores", "question_scores",
             "competency_evaluations", "created_at", "updated_at",
         ]
         read_only_fields = ["total_score", "percentage", "published", "published_at", "created_at", "updated_at"]
