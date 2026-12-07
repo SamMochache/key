@@ -10,6 +10,7 @@ from .rubric import Rubric
 from .rubric_criterion import RubricCriterion
 from .question import AssessmentQuestion, AssessmentQuestionType
 from .section import AssessmentSection
+from .question_score import AssessmentQuestionScore
 from .submission import AssessmentSubmission
 
 __all__ = [
@@ -20,6 +21,7 @@ __all__ = [
     "AssessmentQuestion",
     "AssessmentQuestionType",
     "AssessmentSection",
+    "AssessmentQuestionScore",
     "AssessmentEvaluation",
     "CriterionScore",
     "CompetencyEvaluation",
