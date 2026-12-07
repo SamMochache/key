@@ -384,6 +384,8 @@ class AssessmentSubmissionSerializer(serializers.ModelSerializer):
         user = getattr(request, "user", None)
         if get_user_role(user) == UserRole.STUDENT:
             extra_kwargs.update({"status": {"read_only": True}, "teacher_notes": {"read_only": True}})
+        else:
+            extra_kwargs.update({"answers": {"read_only": True}})
         return extra_kwargs
 
     class Meta:
