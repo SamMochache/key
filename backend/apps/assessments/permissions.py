@@ -38,10 +38,7 @@ class AdminOnly(BasePermission):
 
 class TeacherOrAdmin(BasePermission):
     def has_permission(self, request, view):
-        role = get_user_role(request.user)
-        if role in {UserRole.ADMIN, UserRole.TEACHER}:
-            return True
-        return role == UserRole.STUDENT and request.method in {"GET", "HEAD", "OPTIONS"}
+        return get_user_role(request.user) in {UserRole.ADMIN, UserRole.TEACHER}
 
 
 class AssessmentAccessPermission(BasePermission):
@@ -67,10 +64,13 @@ class SubmissionAccessPermission(BasePermission):
 
 
 class EvaluationAccessPermission(BasePermission):
-    """Only teachers/admins can create, edit, or publish evaluations."""
+    """Teachers/admins manage grades; learners may only read published results."""
 
     def has_permission(self, request, view):
-        return get_user_role(request.user) in {UserRole.ADMIN, UserRole.TEACHER}
+        role = get_user_role(request.user)
+        if role in {UserRole.ADMIN, UserRole.TEACHER}:
+            return True
+        return role == UserRole.STUDENT and request.method in {"GET", "HEAD", "OPTIONS"}
 
 
 class AssessmentQuestionAccessPermission(BasePermission):
