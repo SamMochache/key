@@ -17,6 +17,7 @@ from .models import (
     Assessment,
     AssessmentEvaluation,
     AssessmentQuestion,
+    AssessmentQuestionScore,
     AssessmentSection,
     AssessmentSubmission,
     CompetencyEvaluation,
@@ -38,6 +39,7 @@ from .serializers import (
     AssessmentEvaluationSerializer,
     AssessmentQuestionSerializer,
     AssessmentQuestionStudentSerializer,
+    AssessmentQuestionScoreSerializer,
     AssessmentSectionSerializer,
     AssessmentSectionStudentSerializer,
     AssessmentSerializer,
@@ -208,6 +210,35 @@ class AssessmentQuestionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet
         if instance.assessment.status != "DRAFT":
             raise PermissionDenied("Quiz questions cannot be deleted after the assessment is published.")
         instance.delete()
+
+
+class AssessmentQuestionScoreViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
+    serializer_class = AssessmentQuestionScoreSerializer
+    permission_classes = [TeacherOrAdmin]
+
+    def get_queryset(self):
+        queryset = AssessmentQuestionScore.objects.select_related(
+            "submission__assessment__teacher__school",
+            "submission__enrollment__student__school",
+            "question",
+            "marked_by",
+        )
+        queryset = self.filter_school(queryset, "submission__enrollment__student__school")
+        if get_user_role(self.request.user) == UserRole.TEACHER:
+            teacher = getattr(self.request.user, "teacher_profile", None)
+            if teacher is None:
+                raise PermissionDenied("Teacher profile not found.")
+            queryset = queryset.filter(submission__assessment__teacher_id=teacher.id)
+        submission_id = self.request.query_params.get("submission")
+        if submission_id:
+            queryset = queryset.filter(submission_id=submission_id)
+        return queryset
+
+    def perform_create(self, serializer):
+        serializer.save(marked_by=self.request.user)
+
+    def perform_update(self, serializer):
+        serializer.save(marked_by=self.request.user)
 
 
 class AssessmentSubmissionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
