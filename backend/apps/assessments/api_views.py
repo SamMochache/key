@@ -77,7 +77,9 @@ class AssessmentViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
         queryset = Assessment.objects.select_related(
             "teacher__user", "teacher__school", "lesson_session",
             "lesson_session__timetable_entry__teacher_subject__subject",
-            "lesson_session__timetable_entry__classroom"
+            "lesson_session__timetable_entry__classroom",
+            "lesson_session__timetable_entry__classroom__academic_year",
+            "lesson_session__timetable_entry__classroom__term",
         ).prefetch_related("rubric__criteria")
         role = get_user_role(self.request.user)
         if role == UserRole.STUDENT:
