@@ -9,6 +9,7 @@ import { listLessons, type ApiLesson } from '../lib/lessonsApi';
 import {
   createAssessment,
   createAssessmentQuestion,
+  createQuestionScore,
   createAssessmentSection,
   createCriterionScore,
   createEvaluation,
@@ -16,6 +17,7 @@ import {
   createRubricCriterion,
   listAssessments,
   listAssessmentQuestions,
+  listQuestionScores,
   listEvaluations,
   listSubmissions,
   publishEvaluation,
@@ -23,9 +25,11 @@ import {
   updateAssessment,
   updateCriterionScore,
   updateEvaluation,
+  updateQuestionScore,
   updateSubmission,
   type ApiAssessment,
   type ApiQuestion,
+  type ApiQuestionScore,
   type ApiEvaluation,
   type ApiSubmission,
 } from '../lib/assessmentsApi';
@@ -71,6 +75,10 @@ export function Assessments() {
   const [rubricCriteria, setRubricCriteria] = useState([{ title: 'Overall performance', description: 'Demonstrates the expected learning outcome.', maximumScore: '100' }]);
   const [questions, setQuestions] = useState<ApiQuestion[]>([]);
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
+  const [examAnswers, setExamAnswers] = useState<Record<string, number | string>>({});
+  const [questionMarks, setQuestionMarks] = useState<Record<string, string>>({});
+  const [questionFeedback, setQuestionFeedback] = useState<Record<string, string>>({});
+  const [savedQuestionScores, setSavedQuestionScores] = useState<ApiQuestionScore[]>([]);
   const [submissionText, setSubmissionText] = useState('');
   const [criterionScores, setCriterionScores] = useState<Record<string, string>>({});
   const [criterionFeedback, setCriterionFeedback] = useState<Record<string, string>>({});
@@ -131,7 +139,7 @@ export function Assessments() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (!form.lesson || !form.title.trim()) return;
-    if (form.type !== 'QUIZ' && (!rubricCriteria.length || rubricCriteria.some((item) => !item.title.trim() || !Number.isFinite(Number(item.maximumScore)) || Number(item.maximumScore) <= 0) || Math.abs(rubricCriteria.reduce((sum, item) => sum + Number(item.maximumScore || 0), 0) - Number(form.maximumScore || 0)) > 0.001)) {
+    if (!['QUIZ', 'EXAM'].includes(form.type) && (!rubricCriteria.length || rubricCriteria.some((item) => !item.title.trim() || !Number.isFinite(Number(item.maximumScore)) || Number(item.maximumScore) <= 0) || Math.abs(rubricCriteria.reduce((sum, item) => sum + Number(item.maximumScore || 0), 0) - Number(form.maximumScore || 0)) > 0.001)) {
       setError('Complete every marking criterion and ensure their maximum marks add up to the assessment maximum.');
       return;
     }
@@ -236,9 +244,10 @@ export function Assessments() {
     setSubmissionText(existing?.submission_text || '');
     setSubmissionFile(null);
     setQuizAnswers({});
-    if (assessment.assessment_type === 'QUIZ') {
+    setExamAnswers(existing?.answers || {});
+    if (['QUIZ', 'EXAM'].includes(assessment.assessment_type)) {
       try { setQuestions(await listAssessmentQuestions(assessment.id)); }
-      catch (err) { setError(err instanceof Error ? err.message : 'Unable to load quiz questions.'); setQuestions([]); }
+      catch (err) { setError(err instanceof Error ? err.message : 'Unable to load assessment questions.'); setQuestions([]); }
     } else setQuestions([]);
     setModal('submit');
   }
@@ -250,7 +259,11 @@ export function Assessments() {
       setError(language === 'ko' ? '모든 질문에 답해 주세요.' : 'Please answer every quiz question.');
       return;
     }
-    if (selectedAssessment.assessment_type !== 'QUIZ' && !submissionText.trim() && !submissionFile) {
+    if (selectedAssessment.assessment_type === 'EXAM' && questions.some((question) => examAnswers[question.id] === undefined || String(examAnswers[question.id]).trim() === '')) {
+      setError('Please answer every examination question before submitting.');
+      return;
+    }
+    if (!['QUIZ', 'EXAM'].includes(selectedAssessment.assessment_type) && !submissionText.trim() && !submissionFile) {
       setError('Add written work or choose a file before submitting.');
       return;
     }
@@ -270,6 +283,7 @@ export function Assessments() {
       body.append('submission_text', submissionText.trim());
       if (submissionFile) body.append('submission_file', submissionFile);
       if (selectedAssessment.assessment_type === 'QUIZ') body.append('answers', JSON.stringify(quizAnswers));
+      if (selectedAssessment.assessment_type === 'EXAM') body.append('answers', JSON.stringify(examAnswers));
       if (existing) await updateSubmission(existing.id, body);
       else await requestSubmission(body);
       setSubmissions(await listSubmissions());
@@ -291,15 +305,69 @@ export function Assessments() {
       setNarrative(evaluation?.narrative_feedback || '');
       setCriterionScores(Object.fromEntries((evaluation?.criterion_scores || []).map((item) => [item.criterion, String(item.score ?? '')])));
       setCriterionFeedback(Object.fromEntries((evaluation?.criterion_scores || []).map((item) => [item.criterion, item.feedback || ''])));
-    } catch {
+      if (assessment?.assessment_type === 'EXAM') {
+        const [paperQuestions, scores] = await Promise.all([
+          listAssessmentQuestions(assessment.id),
+          listQuestionScores(submission.id),
+        ]);
+        setQuestions(paperQuestions);
+        setSavedQuestionScores(scores);
+        setQuestionMarks(Object.fromEntries(scores.map((item) => [item.question, String(item.score)])));
+        setQuestionFeedback(Object.fromEntries(scores.map((item) => [item.question, item.feedback || ''])));
+      } else {
+        setQuestions([]);
+        setSavedQuestionScores([]);
+        setQuestionMarks({});
+        setQuestionFeedback({});
+      }
+    } catch (err) {
       setEvaluations([]);
       setCriterionScores({});
       setCriterionFeedback({});
+      setQuestions([]);
+      setSavedQuestionScores([]);
+      setQuestionMarks({});
+      setQuestionFeedback({});
+      setError(err instanceof Error ? err.message : 'Unable to load marking records.');
     }
     setModal('grade');
   }
 
   async function saveGrade(publish: boolean) {
+    if (selectedAssessment?.assessment_type === 'EXAM') {
+      if (!selectedSubmission) return;
+      const missing = questions.filter((question) => questionMarks[question.id] === undefined || questionMarks[question.id].trim() === '');
+      if (publish && missing.length) { setError('Mark every examination question before publishing.'); return; }
+      const invalid = questions.find((question) => {
+        const value = questionMarks[question.id];
+        return value !== undefined && value.trim() !== '' && (!Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > Number(question.points));
+      });
+      if (invalid) { setError(`The mark for question ${invalid.sequence} must be between 0 and ${invalid.points}.`); return; }
+      setSaving(true); setError('');
+      try {
+        let evaluation = evaluations[0];
+        if (!evaluation) evaluation = await createEvaluation({ submission: selectedSubmission.id, narrative_feedback: narrative });
+        for (const question of questions) {
+          const value = questionMarks[question.id];
+          if (value === undefined || value.trim() === '') continue;
+          const existingScore = savedQuestionScores.find((item) => item.question === question.id);
+          const payload = { score: Number(value), feedback: questionFeedback[question.id] || '' };
+          if (existingScore) await updateQuestionScore(existingScore.id, payload);
+          else {
+            const created = await createQuestionScore({ submission: selectedSubmission.id, question: question.id, ...payload });
+            setSavedQuestionScores((current) => [...current, created]);
+          }
+        }
+        await updateEvaluation(evaluation.id, { narrative_feedback: narrative });
+        if (publish) await publishEvaluation(evaluation.id);
+        setEvaluations(await listEvaluations(selectedSubmission.id));
+        setSubmissions(await listSubmissions());
+        setModal(null);
+        setMessage(publish ? 'Examination result published.' : 'Examination marking draft saved. Learners cannot see it yet.');
+      } catch (err) { setError(err instanceof Error ? err.message : 'Unable to save examination marks.'); }
+      finally { setSaving(false); }
+      return;
+    }
     const criteria = selectedAssessment?.rubric?.criteria || [];
     if (!selectedSubmission || !criteria.length) { setError(t('assessments.noRubric')); return; }
     if (publish && criteria.some((criterion) => criterionScores[criterion.id] === undefined || criterionScores[criterion.id].trim() === '')) {
