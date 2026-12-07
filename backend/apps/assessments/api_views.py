@@ -17,6 +17,7 @@ from .models import (
     Assessment,
     AssessmentEvaluation,
     AssessmentQuestion,
+    AssessmentSection,
     AssessmentSubmission,
     CompetencyEvaluation,
     CriterionScore,
@@ -37,6 +38,8 @@ from .serializers import (
     AssessmentEvaluationSerializer,
     AssessmentQuestionSerializer,
     AssessmentQuestionStudentSerializer,
+    AssessmentSectionSerializer,
+    AssessmentSectionStudentSerializer,
     AssessmentSerializer,
     AssessmentSubmissionSerializer,
     CompetencyEvaluationSerializer,
@@ -119,6 +122,50 @@ class AssessmentViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
 
 
 
+class AssessmentSectionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
+    serializer_class = AssessmentSectionSerializer
+    permission_classes = [AssessmentQuestionAccessPermission]
+
+    def get_serializer_class(self):
+        if get_user_role(self.request.user) == UserRole.STUDENT:
+            return AssessmentSectionStudentSerializer
+        return AssessmentSectionSerializer
+
+    def get_queryset(self):
+        queryset = AssessmentSection.objects.select_related("assessment__teacher__school")
+        role = get_user_role(self.request.user)
+        if role == UserRole.STUDENT:
+            try:
+                student = self.request.user.student_profile
+            except ObjectDoesNotExist as exc:
+                raise PermissionDenied("Student profile not found.") from exc
+            queryset = queryset.filter(
+                assessment__status="PUBLISHED",
+                assessment__lesson_session__timetable_entry__classroom__enrollments__student=student,
+            ).distinct()
+        else:
+            queryset = self.filter_school(queryset, "assessment__teacher__school")
+            if role == UserRole.TEACHER:
+                teacher = getattr(self.request.user, "teacher_profile", None)
+                if teacher is None:
+                    raise PermissionDenied("Teacher profile not found.")
+                queryset = queryset.filter(assessment__teacher_id=teacher.id)
+        assessment_id = self.request.query_params.get("assessment")
+        if assessment_id:
+            queryset = queryset.filter(assessment_id=assessment_id)
+        return queryset
+
+    def perform_update(self, serializer):
+        if serializer.instance.assessment.status != "DRAFT":
+            raise PermissionDenied("Paper sections cannot be changed after publication.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.assessment.status != "DRAFT":
+            raise PermissionDenied("Paper sections cannot be deleted after publication.")
+        instance.delete()
+
+
 class AssessmentQuestionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
     serializer_class = AssessmentQuestionSerializer
     permission_classes = [AssessmentQuestionAccessPermission]
@@ -129,7 +176,7 @@ class AssessmentQuestionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet
         return AssessmentQuestionSerializer
 
     def get_queryset(self):
-        queryset = AssessmentQuestion.objects.select_related("assessment__teacher__school")
+        queryset = AssessmentQuestion.objects.select_related("assessment__teacher__school", "section")
         role = get_user_role(self.request.user)
         if role == UserRole.STUDENT:
             try:
