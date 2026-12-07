@@ -15,6 +15,7 @@ class AssessmentType(models.TextChoices):
     OBSERVATION = "OBSERVATION", _("Teacher Observation")
     HOMEWORK = "HOMEWORK", _("Homework")
     PORTFOLIO = "PORTFOLIO", _("Portfolio Review")
+    EXAM = "EXAM", _("Examination")
 
 class AssessmentStatus(models.TextChoices):
     """
