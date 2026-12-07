@@ -2,7 +2,7 @@ import { API_BASE_URL, getAccessToken, setTokens } from './api';
 
 export type AssessmentStatus = 'DRAFT' | 'PUBLISHED' | 'CLOSED';
 export type SubmissionStatus = 'DRAFT' | 'SUBMITTED' | 'RETURNED' | 'GRADED';
-export interface ApiAssessment { id:string; lesson_session:string; lesson_session_title:string; teacher:string; teacher_name:string; subject_name:string; classroom_name:string; topic:string; title:string; description:string; assessment_type:string; status:AssessmentStatus; due_date:string|null; maximum_score:string|null; allow_resubmission:boolean; assignment_file:string|null; rubric?:ApiRubric|null; created_at:string; updated_at:string; }
+export interface ApiAssessment { id:string; lesson_session:string; lesson_session_title:string; teacher:string; teacher_name:string; subject_name:string; classroom_name:string; classroom_id:string; academic_year_id:string; academic_year_name:string; term_id:string; term_name:string; topic:string; title:string; description:string; assessment_type:string; status:AssessmentStatus; due_date:string|null; maximum_score:string|null; allow_resubmission:boolean; assignment_file:string|null; rubric?:ApiRubric|null; created_at:string; updated_at:string; }
 export interface ApiRubricCriterion { id:string; title:string; description:string; maximum_score:string; sequence:number; }
 export interface ApiRubric { id:string; title:string; description:string; criteria:ApiRubricCriterion[]; }
 export type AssessmentQuestionType = 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'LONG_ANSWER' | 'FILE_UPLOAD';
