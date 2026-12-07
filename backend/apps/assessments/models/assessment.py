@@ -27,6 +27,8 @@ class Assessment(BaseModel):
         related_name="assessments",
     )
 
+    topic = models.CharField(_("Topic"), max_length=255, blank=True)
+
     title = models.CharField(
         _("Title"),
         max_length=255,
