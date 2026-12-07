@@ -229,6 +229,11 @@ class AssessmentSerializer(serializers.ModelSerializer):
     teacher_name = serializers.CharField(source="teacher.user.full_name", read_only=True)
     subject_name = serializers.CharField(source="lesson_session.timetable_entry.teacher_subject.subject.name", read_only=True)
     classroom_name = serializers.CharField(source="lesson_session.timetable_entry.classroom.name", read_only=True)
+    classroom_id = serializers.UUIDField(source="lesson_session.timetable_entry.classroom_id", read_only=True)
+    academic_year_id = serializers.UUIDField(source="lesson_session.timetable_entry.classroom.academic_year_id", read_only=True)
+    academic_year_name = serializers.CharField(source="lesson_session.timetable_entry.classroom.academic_year.name", read_only=True)
+    term_id = serializers.UUIDField(source="lesson_session.timetable_entry.classroom.term_id", read_only=True)
+    term_name = serializers.CharField(source="lesson_session.timetable_entry.classroom.term.name", read_only=True)
     lesson_session_title = serializers.SerializerMethodField()
 
     def get_lesson_session_title(self, obj):
@@ -283,7 +288,7 @@ class AssessmentSerializer(serializers.ModelSerializer):
         model = Assessment
         extra_kwargs = {"teacher": {"required": False}}
         fields = [
-            "id", "lesson_session", "lesson_session_title", "teacher", "teacher_name", "subject_name", "classroom_name",
+            "id", "lesson_session", "lesson_session_title", "teacher", "teacher_name", "subject_name", "classroom_name", "classroom_id", "academic_year_id", "academic_year_name", "term_id", "term_name",
             "topic", "title", "description", "assessment_type", "status", "due_date",
             "maximum_score", "allow_resubmission", "assignment_file", "rubric", "created_at", "updated_at",
         ]
