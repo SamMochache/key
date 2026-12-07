@@ -410,7 +410,13 @@ class CriterionScoreViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
             "evaluation__submission__enrollment__student__school",
         )
         queryset = self.filter_school(queryset, "evaluation__submission__enrollment__student__school")
-        if get_user_role(self.request.user) == UserRole.TEACHER:
+        role = get_user_role(self.request.user)
+        if role == UserRole.STUDENT:
+            queryset = queryset.filter(
+                evaluation__submission__enrollment__student__user=self.request.user,
+                evaluation__published=True,
+            )
+        elif role == UserRole.TEACHER:
             teacher = getattr(self.request.user, "teacher_profile", None)
             if teacher is None:
                 raise PermissionDenied("Teacher profile not found.")
@@ -467,7 +473,13 @@ class CompetencyEvaluationViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewS
             "evaluation__submission__enrollment__student__school",
         )
         queryset = self.filter_school(queryset, "evaluation__submission__enrollment__student__school")
-        if get_user_role(self.request.user) == UserRole.TEACHER:
+        role = get_user_role(self.request.user)
+        if role == UserRole.STUDENT:
+            queryset = queryset.filter(
+                evaluation__submission__enrollment__student__user=self.request.user,
+                evaluation__published=True,
+            )
+        elif role == UserRole.TEACHER:
             teacher = getattr(self.request.user, "teacher_profile", None)
             if teacher is None:
                 raise PermissionDenied("Teacher profile not found.")
