@@ -118,6 +118,7 @@ class AssessmentSectionStudentSerializer(serializers.ModelSerializer):
 
 
 class AssessmentQuestionSerializer(serializers.ModelSerializer):
+    section_title = serializers.CharField(source="section.title", read_only=True, allow_null=True)
     correct_option_index = serializers.IntegerField(required=False, allow_null=True)
 
     def validate(self, attrs):
@@ -177,7 +178,7 @@ class AssessmentQuestionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AssessmentQuestion
-        fields = ["id", "assessment", "section", "prompt", "question_type", "options", "correct_option_index", "expected_answer", "points", "sequence"]
+        fields = ["id", "assessment", "section", "section_title", "prompt", "question_type", "options", "correct_option_index", "expected_answer", "points", "sequence"]
         read_only_fields = ["id"]
 
 
@@ -186,7 +187,7 @@ class AssessmentQuestionStudentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AssessmentQuestion
-        fields = ["id", "assessment", "section", "prompt", "question_type", "options", "points", "sequence"]
+        fields = ["id", "assessment", "section", "section_title", "prompt", "question_type", "options", "points", "sequence"]
         read_only_fields = fields
 
 
