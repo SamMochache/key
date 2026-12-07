@@ -60,6 +60,9 @@ export const createRubric=(p:Record<string,unknown>)=>request<ApiRubric>('/rubri
 export const createRubricCriterion=(p:Record<string,unknown>)=>request<ApiRubricCriterion>('/rubric-criteria/',{method:'POST',body:JSON.stringify(p)});
 
 export const listAssessmentQuestions=(assessment:string)=>list<ApiQuestion>(`/assessment-questions/?assessment=${encodeURIComponent(assessment)}`);
-export const listAssessmentSections=(assessment:string)=>list<ApiSection>(`/assessment-sections/?assessment=${encodeURIComponent(assessment)}`);\nexport const listQuestionScores=(submission:string)=>list<ApiQuestionScore>(`/assessment-question-scores/?submission=${encodeURIComponent(submission)}`);\nexport const createQuestionScore=(p:Record<string,unknown>)=>request<ApiQuestionScore>('/assessment-question-scores/',{method:'POST',body:JSON.stringify(p)});\nexport const updateQuestionScore=(id:string,p:Record<string,unknown>)=>request<ApiQuestionScore>(`/assessment-question-scores/${id}/`,{method:'PATCH',body:JSON.stringify(p)});
+export const listAssessmentSections=(assessment:string)=>list<ApiSection>(`/assessment-sections/?assessment=${encodeURIComponent(assessment)}`);
+export const listQuestionScores=(submission:string)=>list<ApiQuestionScore>(`/assessment-question-scores/?submission=${encodeURIComponent(submission)}`);
+export const createQuestionScore=(p:Record<string,unknown>)=>request<ApiQuestionScore>('/assessment-question-scores/',{method:'POST',body:JSON.stringify(p)});
+export const updateQuestionScore=(id:string,p:Record<string,unknown>)=>request<ApiQuestionScore>(`/assessment-question-scores/${id}/`,{method:'PATCH',body:JSON.stringify(p)});
 export const createAssessmentSection=(p:Record<string,unknown>)=>request<ApiSection>('/assessment-sections/',{method:'POST',body:JSON.stringify(p)});
 export const createAssessmentQuestion=(p:Record<string,unknown>)=>request<ApiQuestion>('/assessment-questions/',{method:'POST',body:JSON.stringify(p)});
