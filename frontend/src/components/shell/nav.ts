@@ -19,6 +19,7 @@ export const navGroups: NavGroup[] = [
     { label: 'Lessons', to: '/lessons', icon: 'BookOpenCheck', roles: ['admin', 'teacher'] },
     { label: 'Timetables', to: '/timetables', icon: 'CalendarClock', roles: ['admin'] },
     { label: 'Assessments', to: '/assessments', icon: 'ClipboardCheck', roles: ['admin', 'teacher', 'student'] },
+    { label: 'Gradebook', to: '/gradebook', icon: 'GraduationCap', roles: ['admin', 'teacher'] },
     { label: 'My Grades', to: '/my-grades', icon: 'GraduationCap', roles: ['student'] },
     { label: 'Evidence', to: '/evidence', icon: 'Files', roles: ALL },
     { label: 'AI Reports', to: '/ai-reports', icon: 'Sparkles', roles: ['admin', 'teacher'] },
