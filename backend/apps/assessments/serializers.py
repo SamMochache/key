@@ -185,6 +185,8 @@ class AssessmentQuestionSerializer(serializers.ModelSerializer):
 class AssessmentQuestionStudentSerializer(serializers.ModelSerializer):
     """Student-safe paper question; never returns answer keys or expected answers."""
 
+    section_title = serializers.CharField(source="section.title", read_only=True, allow_null=True)
+
     class Meta:
         model = AssessmentQuestion
         fields = ["id", "assessment", "section", "section_title", "prompt", "question_type", "options", "points", "sequence"]
