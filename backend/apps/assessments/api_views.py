@@ -70,7 +70,9 @@ class AssessmentViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = Assessment.objects.select_related(
-            "teacher__user", "teacher__school", "lesson_session"
+            "teacher__user", "teacher__school", "lesson_session",
+            "lesson_session__timetable_entry__teacher_subject__subject",
+            "lesson_session__timetable_entry__classroom"
         ).prefetch_related("rubric__criteria")
         role = get_user_role(self.request.user)
         if role == UserRole.STUDENT:
@@ -168,9 +170,12 @@ class AssessmentSubmissionViewSet(SchoolScopedQuerysetMixin, viewsets.ModelViewS
     def get_queryset(self):
         queryset = AssessmentSubmission.objects.select_related(
             "assessment__teacher__school",
+            "assessment__lesson_session__timetable_entry__teacher_subject__subject",
+            "assessment__lesson_session__timetable_entry__classroom",
             "assessment",
             "enrollment__student__user",
             "enrollment__student__school",
+            "enrollment__classroom",
             "enrollment__academic_year",
             "enrollment__term",
             "submitted_by",
