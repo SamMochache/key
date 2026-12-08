@@ -178,6 +178,10 @@ class StageSubjectSerializer(serializers.ModelSerializer):
 
 class ClassroomSerializer(serializers.ModelSerializer):
     school_name = serializers.CharField(source="school.name", read_only=True)
+    academic_year_name = serializers.CharField(source="academic_year.name", read_only=True)
+    term_number = serializers.IntegerField(source="term.term_number", read_only=True)
+    stage_name = serializers.CharField(source="cambridge_stage.name", read_only=True, allow_null=True)
+    montessori_level_name = serializers.CharField(source="montessori_level.name", read_only=True, allow_null=True)
     student_count = serializers.IntegerField(read_only=True)
     subject_count = serializers.IntegerField(read_only=True)
     primary_teacher = serializers.PrimaryKeyRelatedField(
@@ -192,13 +196,13 @@ class ClassroomSerializer(serializers.ModelSerializer):
     class Meta:
         model = Classroom
         fields = [
-            "id", "school", "school_name", "academic_year", "term", "cambridge_stage",
-            "montessori_level", "name", "code", "capacity", "is_active", "student_count",
+            "id", "school", "school_name", "academic_year", "academic_year_name", "term", "term_number", "cambridge_stage", "stage_name",
+            "montessori_level", "montessori_level_name", "name", "code", "capacity", "is_active", "student_count",
             "subject_count", "primary_teacher", "primary_teacher_id", "primary_teacher_name",
             "created_at", "updated_at",
         ]
         read_only_fields = [
-            "id", "school_name", "student_count", "subject_count", "primary_teacher_id",
+            "id", "school_name", "academic_year_name", "term_number", "stage_name", "montessori_level_name", "student_count", "subject_count", "primary_teacher_id",
             "primary_teacher_name", "created_at", "updated_at",
         ]
 
@@ -243,6 +247,8 @@ class ClassroomSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"capacity": "Capacity must be greater than zero."})
         cambridge_stage = attrs.get("cambridge_stage", getattr(self.instance, "cambridge_stage", None))
         montessori_level = attrs.get("montessori_level", getattr(self.instance, "montessori_level", None))
+        if (cambridge_stage is None) == (montessori_level is None):
+            raise serializers.ValidationError({"non_field_errors": "Select exactly one of a Cambridge stage or a Montessori level."})
         if cambridge_stage is not None and school is not None:
             if cambridge_stage.programme.curriculum.school_id != school.id:
                 raise serializers.ValidationError({"cambridge_stage": "The Cambridge stage must belong to the selected institution."})
