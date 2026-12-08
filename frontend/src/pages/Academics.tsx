@@ -164,7 +164,7 @@ function Overview({ loading, subjects, currentYear, currentTerm }: { loading: bo
 function AdminTabs({ active, onChange }: { active: Resource | 'overview'; onChange: (tab: Resource | 'overview') => void }) {
   const { t } = useApp();
   const tabs: Array<[Resource | 'overview', string, any]> = [
-    ['overview', t('academics.overview'), Icons.LayoutDashboard], ['year', t('academics.years'), Icons.CalendarDays], ['term', t('academics.terms'), Icons.CalendarRange], ['curriculum', t('academics.curricula'), Icons.LibraryBig], ['subject', t('academics.subjects'), Icons.BookOpen], ['stage', t('academics.cambridgeStages'), Icons.Layers3], ['level', t('academics.montessoriLevels'), Icons.Shapes], ['stageSubject', t('academics.stageSubjects'), Icons.ListChecks]
+    ['overview', t('academics.overview'), Icons.LayoutDashboard], ['year', t('academics.years'), Icons.CalendarDays], ['term', t('academics.terms'), Icons.CalendarRange], ['curriculum', t('academics.curricula'), Icons.LibraryBig], ['programme', t('academics.programmes'), Icons.Layers], ['subject', t('academics.subjects'), Icons.BookOpen], ['stage', t('academics.cambridgeStages'), Icons.Layers3], ['level', t('academics.montessoriLevels'), Icons.Shapes], ['stageSubject', t('academics.stageSubjects'), Icons.ListChecks]
   ];
   return <div className="mb-6 flex gap-2 overflow-x-auto pb-1">{tabs.map(([key, label, Icon]) => <button key={key} onClick={() => onChange(key)} className={cn('shrink-0 rounded-2xl px-4 py-2.5 text-sm font-semibold transition-colors flex items-center gap-2', active === key ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700')}><Icon className="h-4 w-4" />{label}</button>)}</div>;
 }
