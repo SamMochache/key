@@ -204,8 +204,6 @@ class StageSubjectViewSet(viewsets.ModelViewSet):
         stage = self.request.query_params.get("stage")
         if stage:
             queryset = queryset.filter(cambridge_stage_id=stage)
-        if montessori_level:
-            queryset = queryset.filter(montessori_level_id=montessori_level)
         if self.request.query_params.get("active") in {"1", "true", "True"}:
             queryset = queryset.filter(is_active=True)
         return queryset
