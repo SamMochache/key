@@ -8,7 +8,7 @@ from apps.identity.models import User
 from apps.schools.models import School
 from apps.teachers.models import Department, Teacher
 
-from .models import AcademicYear, CambridgeStage, Classroom, Curriculum, Programme, Term
+from .models import AcademicYear, CambridgeStage, Classroom, Curriculum, MontessoriLevel, Programme, Term
 
 
 class ClassroomManagementApiTests(APITestCase):
@@ -62,3 +62,47 @@ class ClassroomManagementApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         classroom.refresh_from_db()
         self.assertFalse(classroom.is_active)
+
+    def test_admin_can_create_montessori_classroom(self):
+        self.authenticate()
+        level = MontessoriLevel.objects.create(
+            school=self.school,
+            name="Children's House",
+            code="CASA",
+            minimum_age="3.0",
+            maximum_age="6.0",
+            display_order=1,
+        )
+        response = self.client.post(
+            reverse("classroom-list"),
+            self.payload(cambridge_stage=None, montessori_level=str(level.id), name="Casa A", code="CASAA"),
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertIsNone(response.data["cambridge_stage"])
+        self.assertEqual(response.data["montessori_level"], str(level.id))
+        self.assertEqual(response.data["montessori_level_name"], "Children's House")
+
+    def test_classroom_requires_exactly_one_curriculum_level(self):
+        self.authenticate()
+        no_level = self.client.post(
+            reverse("classroom-list"),
+            self.payload(cambridge_stage=None),
+            format="json",
+        )
+        self.assertEqual(no_level.status_code, status.HTTP_400_BAD_REQUEST)
+
+        level = MontessoriLevel.objects.create(
+            school=self.school,
+            name="Infant Community",
+            code="IC",
+            minimum_age="1.5",
+            maximum_age="3.0",
+            display_order=1,
+        )
+        both_levels = self.client.post(
+            reverse("classroom-list"),
+            self.payload(montessori_level=str(level.id)),
+            format="json",
+        )
+        self.assertEqual(both_levels.status_code, status.HTTP_400_BAD_REQUEST)

@@ -10,6 +10,7 @@ import {
   ApiAcademicYear,
   ApiCambridgeStage,
   ApiClassroom,
+  ApiMontessoriLevel,
   ApiTeacher,
   ApiTerm,
   School,
@@ -17,6 +18,7 @@ import {
   deactivateClassroom,
   listAcademicYears,
   listCambridgeStages,
+  listMontessoriLevels,
   listClassrooms,
   listSchools,
   listTeachers,
@@ -28,8 +30,8 @@ import { useApp } from '../context/AppContext';
 const accents = ['brand', 'emerald', 'warm'] as const;
 const accent: Record<string, string> = { brand: 'bg-brand-600', emerald: 'bg-emerald-500', warm: 'bg-warm-500' };
 
-type FormState = { school: string; academic_year: string; term: string; cambridge_stage: string; name: string; code: string; capacity: string; primary_teacher: string };
-const emptyForm: FormState = { school: '', academic_year: '', term: '', cambridge_stage: '', name: '', code: '', capacity: '30', primary_teacher: '' };
+type FormState = { school: string; academic_year: string; term: string; cambridge_stage: string; montessori_level: string; name: string; code: string; capacity: string; primary_teacher: string };
+const emptyForm: FormState = { school: '', academic_year: '', term: '', cambridge_stage: '', montessori_level: '', name: '', code: '', capacity: '30', primary_teacher: '' };
 
 export function Classes() {
   const { role, t } = useApp();
@@ -39,6 +41,7 @@ export function Classes() {
   const [years, setYears] = useState<ApiAcademicYear[]>([]);
   const [terms, setTerms] = useState<ApiTerm[]>([]);
   const [stages, setStages] = useState<ApiCambridgeStage[]>([]);
+  const [montessoriLevels, setMontessoriLevels] = useState<ApiMontessoriLevel[]>([]);
   const [teachers, setTeachers] = useState<ApiTeacher[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -52,10 +55,10 @@ export function Classes() {
 
   useEffect(() => {
     let mounted = true;
-    Promise.all([listClassrooms({ active: true }), listSchools(), listAcademicYears(), listCambridgeStages({ active: true })])
-      .then(([classes, schoolData, yearData, stageData]) => {
+    Promise.all([listClassrooms({ active: true }), listSchools(), listAcademicYears(), listCambridgeStages({ active: true }), listMontessoriLevels({ active: true })])
+      .then(([classes, schoolData, yearData, stageData, levelData]) => {
         if (!mounted) return;
-        setClassrooms(classes); setSchools(schoolData); setYears(yearData); setStages(stageData);
+        setClassrooms(classes); setSchools(schoolData); setYears(yearData); setStages(stageData); setMontessoriLevels(levelData);
       })
       .catch((err) => mounted && setError(err instanceof Error ? err.message : t('classes.loadError')))
       .finally(() => mounted && setLoading(false));
@@ -78,14 +81,14 @@ export function Classes() {
   const openCreate = () => { setEditing(null); setForm({ ...emptyForm, school: schools[0]?.id || '' }); setFormError(''); setShowForm(true); };
   const openEdit = (classroom: ApiClassroom) => {
     setEditing(classroom);
-    setForm({ school: classroom.school, academic_year: classroom.academic_year, term: classroom.term, cambridge_stage: classroom.cambridge_stage, name: classroom.name, code: classroom.code, capacity: String(classroom.capacity), primary_teacher: classroom.primary_teacher_id || '' });
+    setForm({ school: classroom.school, academic_year: classroom.academic_year, term: classroom.term, cambridge_stage: classroom.cambridge_stage || '', montessori_level: classroom.montessori_level || '', name: classroom.name, code: classroom.code, capacity: String(classroom.capacity), primary_teacher: classroom.primary_teacher_id || '' });
     setFormError(''); setShowForm(true);
   };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); setSaving(true); setFormError('');
     try {
-      const payload = { ...(isAdmin ? { school: form.school } : {}), academic_year: form.academic_year, term: form.term, cambridge_stage: form.cambridge_stage, name: form.name.trim(), code: form.code.trim().toUpperCase(), capacity: Number(form.capacity), primary_teacher: form.primary_teacher || null };
+      const payload = { ...(isAdmin ? { school: form.school } : {}), academic_year: form.academic_year, term: form.term, cambridge_stage: form.cambridge_stage || null, montessori_level: form.montessori_level || null, name: form.name.trim(), code: form.code.trim().toUpperCase(), capacity: Number(form.capacity), primary_teacher: form.primary_teacher || null };
       if (editing) await updateClassroom(editing.id, payload); else await createClassroom(payload);
       await loadClassrooms(); setShowForm(false);
     } catch (err) { setFormError(err instanceof Error ? err.message : t('classes.saveError')); }
@@ -110,7 +113,7 @@ export function Classes() {
           return <Card key={classroom.id} className="overflow-hidden hover:-translate-y-1 transition-transform">
             <div className={cn('h-2', accent[color])} />
             <div className="p-5">
-              <div className="flex items-center justify-between gap-3"><h3 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">{classroom.name}</h3><Badge tone="slate">{classroom.stage_name}</Badge></div>
+              <div className="flex items-center justify-between gap-3"><h3 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">{classroom.name}</h3><Badge tone="slate">{classroom.stage_name || classroom.montessori_level_name || 'Unassigned level'}</Badge></div>
               <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">{classroom.academic_year_name} · {t('classes.term')} {classroom.term_number}</p>
               {classroom.primary_teacher_name && <p className="mt-2 text-xs font-semibold text-slate-600 dark:text-slate-300">{t('classes.classTeacher')} · {classroom.primary_teacher_name}</p>}
               <div className="grid grid-cols-3 gap-2 mt-5 text-center"><Stat value={String(classroom.student_count)} label={t('classes.students')} /><Stat value={String(classroom.subject_count)} label={t('classes.subjects')} /><Stat value={`${classroom.capacity}`} label={t('classes.capacity')} /></div>
@@ -133,7 +136,8 @@ export function Classes() {
               <Field label="Capacity"><input required min="1" max="255" type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} className={inputClass} /></Field>
               <Field label={t('classes.academicYear')}><select required value={form.academic_year} onChange={(e) => setForm({ ...form, academic_year: e.target.value, term: '' })} className={inputClass}><option value="">{t('classes.selectAcademicYear')}</option>{availableYears.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}</select></Field>
               <Field label={t('classes.term')}><select required disabled={!form.academic_year} value={form.term} onChange={(e) => setForm({ ...form, term: e.target.value })} className={inputClass}><option value="">{t('classes.selectTerm')}</option>{terms.map((term) => <option key={term.id} value={term.id}>Term {term.term_number}</option>)}</select></Field>
-              <Field label={t('classes.stage')}><select required value={form.cambridge_stage} onChange={(e) => setForm({ ...form, cambridge_stage: e.target.value })} className={inputClass}><option value="">{t('classes.selectStage')}</option>{stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}</select></Field>
+              <Field label="Cambridge stage"><select value={form.cambridge_stage} onChange={(e) => setForm({ ...form, cambridge_stage: e.target.value, montessori_level: e.target.value ? '' : form.montessori_level })} className={inputClass}><option value="">Not a Cambridge classroom</option>{stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.programme_name} · {stage.name}</option>)}</select></Field>
+              <Field label="Montessori level"><select value={form.montessori_level} onChange={(e) => setForm({ ...form, montessori_level: e.target.value, cambridge_stage: e.target.value ? '' : form.cambridge_stage })} className={inputClass}><option value="">Not a Montessori classroom</option>{montessoriLevels.map((level) => <option key={level.id} value={level.id}>{level.name} · {level.minimum_age}–{level.maximum_age} years</option>)}</select></Field>
               <Field label={t('classes.primaryTeacher')}><select value={form.primary_teacher} disabled={!form.school} onChange={(e) => setForm({ ...form, primary_teacher: e.target.value })} className={inputClass}><option value="">{t('classes.noTeacher')}</option>{teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.full_name}{teacher.department_name ? ` · ${teacher.department_name}` : ''}</option>)}</select></Field>
             </div>
             {selectedYear && <p className="text-xs text-slate-400">{selectedYear.start_date} — {selectedYear.end_date}</p>}

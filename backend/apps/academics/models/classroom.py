@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from apps.schools.models import School
@@ -37,6 +38,8 @@ class Classroom(BaseModel):
         CambridgeStage,
         on_delete=models.PROTECT,
         related_name="classrooms",
+        null=True,
+        blank=True,
     )
 
     montessori_level = models.ForeignKey(
@@ -72,7 +75,6 @@ class Classroom(BaseModel):
         verbose_name_plural = _("Classrooms")
         ordering = [
             "academic_year",
-            "cambridge_stage",
             "name",
         ]
 
@@ -80,6 +82,10 @@ class Classroom(BaseModel):
             models.UniqueConstraint(
                 fields=["academic_year", "code"],
                 name="unique_classroom_code_per_year",
+            ),
+            models.CheckConstraint(
+                condition=(Q(cambridge_stage__isnull=False, montessori_level__isnull=True) | Q(cambridge_stage__isnull=True, montessori_level__isnull=False)),
+                name="classroom_exactly_one_curriculum_level",
             )
         ]
 

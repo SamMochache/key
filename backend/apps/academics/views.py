@@ -204,6 +204,8 @@ class StageSubjectViewSet(viewsets.ModelViewSet):
         stage = self.request.query_params.get("stage")
         if stage:
             queryset = queryset.filter(cambridge_stage_id=stage)
+        if montessori_level:
+            queryset = queryset.filter(montessori_level_id=montessori_level)
         if self.request.query_params.get("active") in {"1", "true", "True"}:
             queryset = queryset.filter(is_active=True)
         return queryset
@@ -238,6 +240,7 @@ class ClassroomViewSet(SchoolScopedViewSet):
         academic_year = self.request.query_params.get("academic_year")
         term = self.request.query_params.get("term")
         stage = self.request.query_params.get("stage")
+        montessori_level = self.request.query_params.get("montessori_level")
         search = self.request.query_params.get("search", "").strip()
         if academic_year:
             queryset = queryset.filter(academic_year_id=academic_year)
@@ -245,6 +248,8 @@ class ClassroomViewSet(SchoolScopedViewSet):
             queryset = queryset.filter(term_id=term)
         if stage:
             queryset = queryset.filter(cambridge_stage_id=stage)
+        if montessori_level:
+            queryset = queryset.filter(montessori_level_id=montessori_level)
         if self.request.query_params.get("active") in {"1", "true", "True"}:
             queryset = queryset.filter(is_active=True)
         if search:
