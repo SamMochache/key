@@ -35,6 +35,9 @@ export async function authRequest<T>(path: string, init: RequestInit = {}, retry
       : await refreshAccessToken();
     if (refreshed) return authRequest<T>(path, init, false);
     clearTokens();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('key:session-expired'));
+    }
     throw new Error('Your session has expired. Please sign in again.');
   }
 
