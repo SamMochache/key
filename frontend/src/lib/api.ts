@@ -13,7 +13,7 @@ export interface ApiTeacher { id: string; user: string; full_name: string; email
 export interface ApiDepartment { id: string; school: string; name: string; code: string; description: string; is_active: boolean; created_at: string; updated_at: string; }
 export interface ApiAcademicYear { id: string; school: string; school_name: string; name: string; start_date: string; end_date: string; is_current: boolean; created_at: string; updated_at: string; }
 export interface ApiTerm { id: string; academic_year: string; academic_year_name: string; term_number: number; start_date: string; end_date: string; is_current: boolean; is_active: boolean; created_at: string; updated_at: string; }
-export interface ApiCurriculum { id: string; name: string; description: string; version: string; is_active: boolean; subject_count: number; created_at: string; updated_at: string; }
+export interface ApiCurriculum { id: string; school: string | null; school_name?: string; name: string; description: string; version: string; is_active: boolean; subject_count: number; created_at: string; updated_at: string; }
 export interface ApiSubject { id: string; curriculum: string; curriculum_name: string; name: string; code: string; description: string; is_core: boolean; display_order: number; is_active: boolean; created_at: string; updated_at: string; }
 export interface ApiCambridgeStage { id: string; programme: string; programme_name: string; name: string; stage_number: number; display_order: number; is_active: boolean; created_at: string; updated_at: string; }
 export interface ApiMontessoriLevel { id: string; name: string; code: string; description: string; minimum_age: number; maximum_age: number; display_order: number; is_active: boolean; created_at: string; updated_at: string; }
