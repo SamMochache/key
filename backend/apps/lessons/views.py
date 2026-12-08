@@ -247,13 +247,10 @@ class LessonSessionViewSet(viewsets.ModelViewSet):
             timetable_entry_id__in=entry_ids,
             lesson_date=lesson_date,
         ).order_by("timetable_entry__period__sequence")
-        created_count = max(
-            0,
-            LessonSession.objects.filter(
-                timetable_entry_id__in=[entry.id for entry in missing_entries],
-                lesson_date=lesson_date,
-            ).count() - len(existing_entry_ids),
-        )
+        created_count = LessonSession.objects.filter(
+            timetable_entry_id__in=[entry.id for entry in missing_entries],
+            lesson_date=lesson_date,
+        ).count()
         return Response(
             {
                 "created": created_count,
