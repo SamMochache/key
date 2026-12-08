@@ -133,7 +133,7 @@ export function Academics() {
   return (
     <div>
       <PageHeader title={t('academics.title')} description={t('academics.description')} />
-      {error && <Card className="p-5 mb-6"><p className="text-sm font-semibold text-red-600 dark:text-red-400">{t('academics.error.load')}</p><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{error}</p></Card>}
+      {error && <Card className="p-5 mb-6"><p className="text-sm font-semibold text-red-600 dark:text-red-400">Academics needs attention</p><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{error}</p></Card>}
       {isAdmin && <AdminTabs active={activeTab} onChange={setActiveTab} />}
       {isAdmin && activeTab !== 'overview'
         ? <AdminPanel resource={activeTab} data={adminData} loading={loading} onAdd={() => setModal({ resource: activeTab })} onEdit={(item) => setModal({ resource: activeTab, item })} onToggle={toggle} onSetCurrent={setCurrent} />
