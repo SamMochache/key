@@ -90,12 +90,12 @@ class LessonSessionViewSet(viewsets.ModelViewSet):
             "timetable_entry__teacher_subject__subject",
             "timetable_entry__timetable__term",
         )
+        student = getattr(self.request.user, "student_profile", None)
+        school_admin = getattr(self.request.user, "school_admin_profile", None)
         if not is_platform_admin(self.request.user):
             school_id = school_id_for(self.request.user)
             qs = qs.filter(timetable_entry__classroom__school_id=school_id)
             teacher = getattr(self.request.user, "teacher_profile", None)
-            student = getattr(self.request.user, "student_profile", None)
-            school_admin = getattr(self.request.user, "school_admin_profile", None)
             if teacher is not None and not (school_admin is not None and school_admin.is_active):
                 qs = qs.filter(
                     teacher_id=self.request.user.id,
@@ -247,10 +247,13 @@ class LessonSessionViewSet(viewsets.ModelViewSet):
             timetable_entry_id__in=entry_ids,
             lesson_date=lesson_date,
         ).order_by("timetable_entry__period__sequence")
-        created_count = LessonSession.objects.filter(
-            timetable_entry_id__in=[entry.id for entry in missing_entries],
-            lesson_date=lesson_date,
-        ).count()
+        created_count = max(
+            0,
+            LessonSession.objects.filter(
+                timetable_entry_id__in=[entry.id for entry in missing_entries],
+                lesson_date=lesson_date,
+            ).count() - len(existing_entry_ids),
+        )
         return Response(
             {
                 "created": created_count,
