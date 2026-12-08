@@ -202,8 +202,11 @@ class StageSubjectViewSet(viewsets.ModelViewSet):
         if not is_admin(self.request.user) and getattr(self.request.user, "student_profile", None) is not None:
             queryset = queryset.filter(cambridge_stage__classrooms__enrollments__student=self.request.user.student_profile).distinct()
         stage = self.request.query_params.get("stage")
+        montessori_level = self.request.query_params.get("montessori_level")
         if stage:
             queryset = queryset.filter(cambridge_stage_id=stage)
+        if montessori_level:
+            queryset = queryset.filter(montessori_level_id=montessori_level)
         if self.request.query_params.get("active") in {"1", "true", "True"}:
             queryset = queryset.filter(is_active=True)
         return queryset
