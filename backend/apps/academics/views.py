@@ -1,6 +1,7 @@
 from django.db.models import Count, Q, Prefetch
 from rest_framework import permissions, status, viewsets
 from rest_framework.response import Response
+from rest_framework.exceptions import ValidationError
 
 from apps.identity.roles import is_platform_admin
 
@@ -123,6 +124,20 @@ class TermViewSet(SchoolScopedViewSet):
 class CurriculumViewSet(viewsets.ModelViewSet):
     serializer_class = CurriculumSerializer
     permission_classes = [AcademicsAccessPermission]
+
+    def perform_create(self, serializer):
+        # School administrators must never have to submit a school ID. Resolve
+        # the tenant from the authenticated profile at the write boundary too,
+        # rather than relying only on serializer validation.
+        if is_platform_admin(self.request.user):
+            school = serializer.validated_data.get("school")
+            if school is None:
+                raise ValidationError({"school": "Select the institution that owns this curriculum."})
+        else:
+            school = user_school(self.request.user)
+            if school is None:
+                raise ValidationError({"school": "Your account is not associated with an institution."})
+        serializer.save(school=school)
 
     def get_queryset(self):
         queryset = filter_catalog_school(Curriculum.objects.annotate(subject_count=Count("subjects", distinct=True)).all(), self.request, "school")
