@@ -202,7 +202,6 @@ class StageSubjectViewSet(viewsets.ModelViewSet):
         if not is_admin(self.request.user) and getattr(self.request.user, "student_profile", None) is not None:
             queryset = queryset.filter(cambridge_stage__classrooms__enrollments__student=self.request.user.student_profile).distinct()
         stage = self.request.query_params.get("stage")
-        montessori_level = self.request.query_params.get("montessori_level")
         if stage:
             queryset = queryset.filter(cambridge_stage_id=stage)
         if montessori_level:
@@ -241,6 +240,7 @@ class ClassroomViewSet(SchoolScopedViewSet):
         academic_year = self.request.query_params.get("academic_year")
         term = self.request.query_params.get("term")
         stage = self.request.query_params.get("stage")
+        montessori_level = self.request.query_params.get("montessori_level")
         search = self.request.query_params.get("search", "").strip()
         if academic_year:
             queryset = queryset.filter(academic_year_id=academic_year)
