@@ -26,9 +26,102 @@ export function getAccessToken(): string | null { return localStorage.getItem(AC
 function getRefreshToken(): string | null { return localStorage.getItem(REFRESH_TOKEN_KEY); }
 export function setTokens(access: string, refresh?: string) { localStorage.setItem(ACCESS_TOKEN_KEY, access); if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh); }
 export function clearTokens() { localStorage.removeItem(ACCESS_TOKEN_KEY); localStorage.removeItem(REFRESH_TOKEN_KEY); }
-async function refreshAccessToken(): Promise<string | null> { const refresh = getRefreshToken(); if (!refresh) return null; const response = await fetch(`${API_BASE_URL}/auth/token/refresh/`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ refresh }) }); if (!response.ok) return null; const data = (await response.json()) as { access?: string; refresh?: string }; if (!data.access) return null; setTokens(data.access, data.refresh); return data.access; }
+let refreshPromise: Promise<string | null> | null = null;
+
+/** Share one refresh request across all concurrent API failures. */
+export async function refreshAccessToken(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise;
+  const refresh = getRefreshToken();
+  if (!refresh) return null;
+
+  refreshPromise = (async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/token/refresh/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ refresh }),
+      });
+      if (!response.ok) return null;
+
+      const data = (await response.json().catch(() => ({}))) as {
+        access?: string;
+        refresh?: string;
+      };
+      if (!data.access) return null;
+      setTokens(data.access, data.refresh);
+      return data.access;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+function readableError(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value.map(readableError).filter(Boolean).join(', ');
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    if (typeof record.message === 'string') return record.message;
+    if (typeof record.detail === 'string') return record.detail;
+    return Object.entries(record)
+      .map(([key, item]) => `${key}: ${readableError(item)}`)
+      .filter(Boolean)
+      .join(' ');
+  }
+  return value == null ? '' : String(value);
+}
+
 export async function login(email: string, password: string) { const response = await fetch(`${API_BASE_URL}/auth/token/`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ email, password }) }); if (!response.ok) { const detail = await response.text().catch(() => ''); throw new Error(detail || 'Invalid email or password.'); } const data = (await response.json()) as { access: string; refresh: string }; setTokens(data.access, data.refresh); return data; }
-async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> { const token = getAccessToken(); const headers = new Headers(init.headers); headers.set('Accept', 'application/json'); if (init.body && !headers.has('Content-Type') && !(typeof FormData !== 'undefined' && init.body instanceof FormData)) headers.set('Content-Type', 'application/json'); if (token) headers.set('Authorization', `Bearer ${token}`); const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers }); if (response.status === 401 && retry && getRefreshToken()) { const refreshed = await refreshAccessToken(); if (refreshed) return request<T>(path, init, false); clearTokens(); } if (!response.ok) { const detail = await response.text().catch(() => ''); let message = detail; try { const parsed = JSON.parse(detail); message = Object.entries(parsed).map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : String(value)}`).join(' '); } catch {} throw new Error(message || `API request failed (${response.status})`); } if (response.status === 204) return undefined as T; return response.json() as Promise<T>; }
+async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  const tokenUsed = getAccessToken();
+  const headers = new Headers(init.headers);
+  headers.set('Accept', 'application/json');
+
+  if (
+    init.body &&
+    !headers.has('Content-Type') &&
+    !(typeof FormData !== 'undefined' && init.body instanceof FormData)
+  ) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (tokenUsed) headers.set('Authorization', `Bearer ${tokenUsed}`);
+
+  const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+
+  if (response.status === 401 && retry) {
+    // A parallel request may already have replaced the expired access token.
+    const latestToken = getAccessToken();
+    const usableToken =
+      latestToken && latestToken !== tokenUsed
+        ? latestToken
+        : await refreshAccessToken();
+
+    if (usableToken) return request<T>(path, init, false);
+
+    clearTokens();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('key:session-expired'));
+    }
+  }
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    let message = detail;
+    try {
+      message = readableError(JSON.parse(detail) as unknown);
+    } catch {
+      // Preserve plain-text responses.
+    }
+    throw new Error(message || `API request failed (${response.status})`);
+  }
+
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
 export async function getCurrentUser() { return request<CurrentUser>('/auth/me/'); }
 export async function updateCurrentUser(payload: Partial<Pick<CurrentUser, 'first_name' | 'last_name' | 'phone_number' | 'preferred_language' | 'timezone'>>) { return request<CurrentUser>('/auth/me/', { method: 'PATCH', body: JSON.stringify(payload) }); }
 export async function changePassword(payload: { current_password: string; new_password: string; confirm_password: string }) { return request<{ detail: string }>('/auth/change-password/', { method: 'POST', body: JSON.stringify(payload) }); }
