@@ -36,14 +36,38 @@ export function Academics() {
       setTerms(yearData[0] ? await listTerms({ academicYear: yearData[0].id }) : []);
       return;
     }
-    const [years, allTerms, curricula, subjectsData, stages, levels, schools] = await Promise.all([
-      listAcademicYearsAdmin(), listTermsAdmin(), listCurriculaAdmin(), listSubjectsAdmin(), listCambridgeStagesAdmin(), listMontessoriLevelsAdmin(), listSchools()
+    const results = await Promise.allSettled([
+      listAcademicYearsAdmin(),
+      listTermsAdmin(),
+      listCurriculaAdmin(),
+      listSubjectsAdmin(),
+      listCambridgeStagesAdmin(),
+      listMontessoriLevelsAdmin(),
+      listSchools(),
+      listProgrammesAdmin(),
+      listStageSubjectsAdmin(),
     ]);
-    const [programmes, stageSubjects] = await Promise.all([listProgrammesAdmin(), listStageSubjectsAdmin()]);
+    const failures: string[] = [];
+    const value = <T,>(index: number, label: string, fallback: T): T => {
+      const result = results[index];
+      if (result.status === 'fulfilled') return result.value as T;
+      failures.push(`${label}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`);
+      return fallback;
+    };
+    const years = value(0, 'Academic years', []);
+    const allTerms = value(1, 'Terms', []);
+    const curricula = value(2, 'Curricula', []);
+    const subjectsData = value(3, 'Subjects', []);
+    const stages = value(4, 'Cambridge stages', []);
+    const levels = value(5, 'Montessori levels', []);
+    const schools = value(6, 'Institutions', []);
+    const programmes = value(7, 'Programmes', []);
+    const stageSubjects = value(8, 'Stage subjects', []);
     setAdminData({ years: years as AdminData['years'], terms: allTerms, curricula, programmes, subjects: subjectsData, stages, levels, stageSubjects, schools });
     setSubjects(subjectsData);
     setAcademicYears(years);
     setTerms(allTerms);
+    if (failures.length) setError(`Some academic data could not be loaded. ${failures.join(' | ')}`);
   };
 
   useEffect(() => {
