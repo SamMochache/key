@@ -130,6 +130,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     refreshSession().catch(() => undefined);
   }, [refreshSession]);
 
+  // API requests can expire a session outside the initial bootstrap flow.
+  // Keep the React auth state in sync when the shared refresh handler gives up.
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      setUser(null);
+      setSchool(null);
+      setSchoolStatus('idle');
+      setAuthStatus('unauthenticated');
+    };
+
+    window.addEventListener('key:session-expired', handleSessionExpired);
+    return () => window.removeEventListener('key:session-expired', handleSessionExpired);
+  }, []);
+
   const logout = useCallback(() => {
     clearTokens();
     setUser(null);
