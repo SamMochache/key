@@ -1,8 +1,14 @@
-from django.db.models import Q
+from django.db.models import F, Q
 from rest_framework import permissions, viewsets
 from rest_framework.exceptions import PermissionDenied
 
-from apps.assessments.permissions import UserRole, get_user_role, get_user_school, teacher_can_access_classroom
+from apps.assessments.permissions import (
+    UserRole,
+    get_user_role,
+    get_user_school,
+    teacher_can_access_classroom,
+    teacher_can_access_enrollment,
+)
 from core.constants.enrollment import EnrollmentStatus
 
 from .models import Enrollment
@@ -28,7 +34,7 @@ class EnrollmentAccessPermission(permissions.BasePermission):
         if role == UserRole.STUDENT:
             return request.method in permissions.SAFE_METHODS and obj.student_id == request.user.student_profile.id
         if role == UserRole.TEACHER:
-            return request.method in permissions.SAFE_METHODS and teacher_can_access_classroom(request.user, obj.classroom_id)
+            return request.method in permissions.SAFE_METHODS and teacher_can_access_enrollment(request.user, obj)
         return False
 
 
@@ -54,10 +60,23 @@ class EnrollmentViewSet(viewsets.ModelViewSet):
             teacher = getattr(user, "teacher_profile", None)
             if teacher is None:
                 return queryset.none()
+            # A teacher may be responsible for a class (homeroom) or teach
+            # a subject in that class. Subject assignments are period-specific,
+            # so match their academic year and term to the enrollment.
             queryset = queryset.filter(
-                classroom__teacher_assignments__teacher_id=teacher.id,
+                Q(
+                    classroom__teacher_assignments__teacher_id=teacher.id,
+                    classroom__teacher_assignments__is_active=True,
+                )
+                | Q(
+                    classroom__teacher_subjects__teacher_id=teacher.id,
+                    classroom__teacher_subjects__is_active=True,
+                    classroom__teacher_subjects__academic_year_id=F("academic_year_id"),
+                    classroom__teacher_subjects__term_id=F("term_id"),
+                ),
                 classroom__school_id=teacher.school_id,
-                classroom__teacher_assignments__is_active=True,
+                classroom__academic_year_id=F("academic_year_id"),
+                classroom__term_id=F("term_id"),
             ).distinct()
         elif role == UserRole.STUDENT:
             queryset = queryset.filter(student_id=user.student_profile.id)

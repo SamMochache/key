@@ -621,3 +621,66 @@ class ExaminationAttemptAndMarkingValidationTests(SimpleTestCase):
                 "question": question,
                 "score": Decimal("4"),
             })
+
+
+
+class TeacherSubjectClassroomAccessTests(SimpleTestCase):
+    @patch("apps.assessments.permissions.TeacherSubject.objects")
+    @patch("apps.assessments.permissions.ClassroomTeacherAssignment.objects")
+    @patch("apps.assessments.permissions.get_user_role", return_value=UserRole.TEACHER)
+    def test_subject_teacher_can_access_assigned_classroom(
+        self, _get_role, class_assignments, subject_assignments
+    ):
+        teacher = SimpleNamespace(id="teacher-a", school_id="school-a")
+        user = object_with_teacher(teacher)
+        class_assignments.filter.return_value.exists.return_value = False
+        subject_assignments.filter.return_value.exists.return_value = True
+
+        self.assertTrue(teacher_can_access_classroom(user, "class-a"))
+        subject_assignments.filter.assert_called_once_with(
+            teacher_id="teacher-a",
+            classroom_id="class-a",
+            classroom__school_id="school-a",
+            academic_year_id=F("classroom__academic_year_id"),
+            term_id=F("classroom__term_id"),
+            is_active=True,
+        )
+
+    @patch("apps.assessments.permissions.TeacherSubject.objects")
+    @patch("apps.assessments.permissions.ClassroomTeacherAssignment.objects")
+    @patch("apps.assessments.permissions.get_user_role", return_value=UserRole.TEACHER)
+    def test_subject_teacher_enrollment_access_is_limited_to_its_year_and_term(
+        self, _get_role, class_assignments, subject_assignments
+    ):
+        from apps.assessments.permissions import teacher_can_access_enrollment
+
+        teacher = SimpleNamespace(id="teacher-a", school_id="school-a")
+        user = object_with_teacher(teacher)
+        class_assignments.filter.return_value.exists.return_value = False
+        subject_assignments.filter.return_value.filter.return_value.filter.return_value.exists.return_value = True
+        enrollment = SimpleNamespace(
+            classroom_id="class-a",
+            academic_year_id="year-a",
+            term_id="term-a",
+        )
+
+        self.assertTrue(teacher_can_access_enrollment(user, enrollment))
+        first_filter = subject_assignments.filter.call_args.kwargs
+        self.assertEqual(first_filter["teacher_id"], "teacher-a")
+        self.assertEqual(first_filter["classroom_id"], "class-a")
+        self.assertEqual(first_filter["classroom__school_id"], "school-a")
+        self.assertEqual(first_filter["is_active"], True)
+        subject_assignments.filter.return_value.filter.assert_any_call(academic_year_id="year-a")
+        subject_assignments.filter.return_value.filter.return_value.filter.assert_called_once_with(term_id="term-a")
+
+    @patch("apps.assessments.permissions.TeacherSubject.objects")
+    @patch("apps.assessments.permissions.ClassroomTeacherAssignment.objects")
+    @patch("apps.assessments.permissions.get_user_role", return_value=UserRole.TEACHER)
+    def test_inactive_or_unassigned_subject_teacher_is_denied(
+        self, _get_role, class_assignments, subject_assignments
+    ):
+        teacher = SimpleNamespace(id="teacher-a", school_id="school-a")
+        class_assignments.filter.return_value.exists.return_value = False
+        subject_assignments.filter.return_value.exists.return_value = False
+
+        self.assertFalse(teacher_can_access_classroom(object_with_teacher(teacher), "class-a"))
