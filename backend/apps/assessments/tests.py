@@ -631,8 +631,6 @@ class TeacherSubjectClassroomAccessTests(SimpleTestCase):
     def test_subject_teacher_can_access_assigned_classroom(
         self, _get_role, class_assignments, subject_assignments
     ):
-        from apps.assessments.permissions import teacher_can_access_enrollment
-
         teacher = SimpleNamespace(id="teacher-a", school_id="school-a")
         user = object_with_teacher(teacher)
         class_assignments.filter.return_value.exists.return_value = False
