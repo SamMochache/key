@@ -643,8 +643,8 @@ class TeacherSubjectClassroomAccessTests(SimpleTestCase):
             teacher_id="teacher-a",
             classroom_id="class-a",
             classroom__school_id="school-a",
-            academic_year_id=__import__("django").db.models.F("classroom__academic_year_id"),
-            term_id=__import__("django").db.models.F("classroom__term_id"),
+            academic_year_id=F("classroom__academic_year_id"),
+            term_id=F("classroom__term_id"),
             is_active=True,
         )
 
