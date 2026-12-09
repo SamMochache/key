@@ -2,7 +2,13 @@ from django.db.models import F, Q
 from rest_framework import permissions, viewsets
 from rest_framework.exceptions import PermissionDenied
 
-from apps.assessments.permissions import UserRole, get_user_role, get_user_school, teacher_can_access_classroom
+from apps.assessments.permissions import (
+    UserRole,
+    get_user_role,
+    get_user_school,
+    teacher_can_access_classroom,
+    teacher_can_access_enrollment,
+)
 from core.constants.enrollment import EnrollmentStatus
 
 from .models import Enrollment
@@ -28,7 +34,7 @@ class EnrollmentAccessPermission(permissions.BasePermission):
         if role == UserRole.STUDENT:
             return request.method in permissions.SAFE_METHODS and obj.student_id == request.user.student_profile.id
         if role == UserRole.TEACHER:
-            return request.method in permissions.SAFE_METHODS and teacher_can_access_classroom(request.user, obj.classroom_id)
+            return request.method in permissions.SAFE_METHODS and teacher_can_access_enrollment(request.user, obj)
         return False
 
 
