@@ -1,34 +1,74 @@
 from rest_framework.permissions import BasePermission
 
+from django.db.models import F
+
 from apps.academics.models import ClassroomTeacherAssignment
+from apps.teachers.models import TeacherSubject
 from apps.identity.roles import UserRole, get_user_role, get_user_school, is_platform_admin
 
 
+def _teacher_has_subject_assignment(user, classroom_id, academic_year_id=None, term_id=None):
+    """Check a teacher's active, same-school subject assignment for a class."""
+    teacher = getattr(user, "teacher_profile", None)
+    if teacher is None:
+        return False
+
+    assignments = TeacherSubject.objects.filter(
+        teacher_id=teacher.id,
+        classroom_id=classroom_id,
+        classroom__school_id=teacher.school_id,
+        academic_year_id=F("classroom__academic_year_id"),
+        term_id=F("classroom__term_id"),
+        is_active=True,
+    )
+    if academic_year_id is not None:
+        assignments = assignments.filter(academic_year_id=academic_year_id)
+    if term_id is not None:
+        assignments = assignments.filter(term_id=term_id)
+    return assignments.exists()
+
+
 def teacher_can_access_classroom(user, classroom_id):
-    """Return whether a teacher has an active assignment to a classroom."""
+    """Return whether a teacher is an active class or subject teacher."""
     if get_user_role(user) != UserRole.TEACHER:
         return False
     teacher = getattr(user, "teacher_profile", None)
     if teacher is None:
         return False
-    return ClassroomTeacherAssignment.objects.filter(
+
+    is_class_teacher = ClassroomTeacherAssignment.objects.filter(
         teacher_id=teacher.id,
         classroom_id=classroom_id,
         classroom__school_id=teacher.school_id,
         is_active=True,
     ).exists()
+    return is_class_teacher or _teacher_has_subject_assignment(user, classroom_id)
 
 
 def teacher_can_access_enrollment(user, enrollment):
-    """Return whether a teacher is assigned to the enrollment's classroom.
-
-    Classrooms are already scoped to an academic year and term, so checking the
-    active classroom assignment also enforces the correct academic period.
-    """
+    """Return whether a teacher can access this enrollment in its academic period."""
     if get_user_role(user) != UserRole.TEACHER:
         return False
     classroom_id = getattr(enrollment, "classroom_id", None)
-    return classroom_id is not None and teacher_can_access_classroom(user, classroom_id)
+    if classroom_id is None:
+        return False
+
+    teacher = getattr(user, "teacher_profile", None)
+    if teacher is None:
+        return False
+
+    is_class_teacher = ClassroomTeacherAssignment.objects.filter(
+        teacher_id=teacher.id,
+        classroom_id=classroom_id,
+        classroom__school_id=teacher.school_id,
+        is_active=True,
+    ).exists()
+    return is_class_teacher or _teacher_has_subject_assignment(
+        user,
+        classroom_id,
+        academic_year_id=getattr(enrollment, "academic_year_id", None),
+        term_id=getattr(enrollment, "term_id", None),
+    )
 
 
 class AdminOnly(BasePermission):
