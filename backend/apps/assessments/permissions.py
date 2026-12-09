@@ -57,17 +57,21 @@ def teacher_can_access_enrollment(user, enrollment):
     if teacher is None:
         return False
 
+    academic_year_id = getattr(enrollment, "academic_year_id", None)
+    term_id = getattr(enrollment, "term_id", None)
     is_class_teacher = ClassroomTeacherAssignment.objects.filter(
         teacher_id=teacher.id,
         classroom_id=classroom_id,
         classroom__school_id=teacher.school_id,
+        classroom__academic_year_id=academic_year_id,
+        classroom__term_id=term_id,
         is_active=True,
     ).exists()
     return is_class_teacher or _teacher_has_subject_assignment(
         user,
         classroom_id,
-        academic_year_id=getattr(enrollment, "academic_year_id", None),
-        term_id=getattr(enrollment, "term_id", None),
+        academic_year_id=academic_year_id,
+        term_id=term_id,
     )
 
 
