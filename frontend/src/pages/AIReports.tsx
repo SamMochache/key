@@ -200,7 +200,7 @@ export function AIReports() {
         actions={result ? <div className="flex flex-wrap gap-2">
           {result.status !== 'PUBLISHED' && !editing && <Button variant="secondary" onClick={() => setEditing(true)}><PencilIcon className="h-4 w-4" />{t('aiReports.edit')}</Button>}
           {editing && <Button onClick={saveReview} disabled={saving}>{saving ? <Loader2Icon className="h-4 w-4 animate-spin" /> : <CheckCircle2Icon className="h-4 w-4" />} {saving ? t('academics.saving') : t('aiReports.saveReview')}</Button>}
-          {result.status === 'REVIEWED' && !editing && <Button onClick={publish} disabled={publishing}>{publishing ? <Loader2Icon className="h-4 w-4 animate-spin' /> : <SendIcon className="h-4 w-4" />} {publishing ? t('aiReports.publishing') : t('aiReports.publish')}</Button>}
+          {result.status === 'REVIEWED' && !editing && <Button onClick={publish} disabled={publishing}>{publishing ? <Loader2Icon className="h-4 w-4 animate-spin" /> : <SendIcon className="h-4 w-4" />} {publishing ? t('aiReports.publishing') : t('aiReports.publish')}</Button>}
           {result.status === 'PUBLISHED' && <Button variant="secondary" onClick={() => downloadPublishedAINarrativePdf(result.id)}><DownloadIcon className="h-4 w-4" />{t('aiReports.download')}</Button>}
         </div> : undefined}
       />
