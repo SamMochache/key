@@ -75,6 +75,8 @@ class EnrollmentViewSet(viewsets.ModelViewSet):
                     classroom__teacher_subjects__term_id=F("term_id"),
                 ),
                 classroom__school_id=teacher.school_id,
+                classroom__academic_year_id=F("academic_year_id"),
+                classroom__term_id=F("term_id"),
             ).distinct()
         elif role == UserRole.STUDENT:
             queryset = queryset.filter(student_id=user.student_profile.id)
