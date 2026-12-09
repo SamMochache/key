@@ -90,12 +90,12 @@ class LessonSessionViewSet(viewsets.ModelViewSet):
             "timetable_entry__teacher_subject__subject",
             "timetable_entry__timetable__term",
         )
+        student = getattr(self.request.user, "student_profile", None)
+        school_admin = getattr(self.request.user, "school_admin_profile", None)
         if not is_platform_admin(self.request.user):
             school_id = school_id_for(self.request.user)
             qs = qs.filter(timetable_entry__classroom__school_id=school_id)
             teacher = getattr(self.request.user, "teacher_profile", None)
-            student = getattr(self.request.user, "student_profile", None)
-            school_admin = getattr(self.request.user, "school_admin_profile", None)
             if teacher is not None and not (school_admin is not None and school_admin.is_active):
                 qs = qs.filter(
                     teacher_id=self.request.user.id,
@@ -132,7 +132,12 @@ class LessonSessionViewSet(viewsets.ModelViewSet):
                 | Q(timetable_entry__classroom__name__icontains=search)
                 | Q(timetable_entry__teacher_subject__subject__name__icontains=search)
             )
-        return qs.distinct()
+        # The enrolment join can duplicate a lesson for users with multiple
+        # matching enrolment rows. Other roles do not need DISTINCT, which
+        # forces PostgreSQL to sort/hash the full result set unnecessarily.
+        if student is not None and not (school_admin is not None and school_admin.is_active):
+            return qs.distinct()
+        return qs
 
     def perform_create(self, serializer):
         teacher = serializer.validated_data["teacher"]
@@ -206,23 +211,46 @@ class LessonSessionViewSet(viewsets.ModelViewSet):
         else:
             raise PermissionDenied("Your account is not associated with a school.")
 
-        created_count = 0
-        lesson_ids = []
-        with transaction.atomic():
-            for entry in entries:
-                lesson, created = LessonSession.objects.get_or_create(
-                    timetable_entry=entry,
-                    lesson_date=lesson_date,
-                    defaults={
-                        "teacher": entry.teacher_subject.teacher.user,
-                        "status": LessonStatus.SCHEDULED,
-                    },
-                )
-                lesson_ids.append(lesson.id)
-                if created:
-                    created_count += 1
+        # Materialise the small, already school/date-scoped timetable slice once.
+        # The previous get_or_create loop issued a SELECT and often an INSERT for
+        # every timetable entry (213 entries for STEMForge). A single existence
+        # query plus bulk_create reduces that to a bounded number of DB round trips.
+        entry_rows = list(entries)
+        entry_ids = [entry.id for entry in entry_rows]
+        existing_entry_ids = set(
+            LessonSession.objects.filter(
+                timetable_entry_id__in=entry_ids,
+                lesson_date=lesson_date,
+            ).values_list("timetable_entry_id", flat=True)
+        )
+        missing_entries = [
+            entry for entry in entry_rows
+            if entry.id not in existing_entry_ids
+        ]
 
-        lessons = self.get_queryset().filter(id__in=lesson_ids).order_by("timetable_entry__period__sequence")
+        with transaction.atomic():
+            LessonSession.objects.bulk_create(
+                [
+                    LessonSession(
+                        timetable_entry=entry,
+                        lesson_date=lesson_date,
+                        teacher=entry.teacher_subject.teacher.user,
+                        status=LessonStatus.SCHEDULED,
+                    )
+                    for entry in missing_entries
+                ],
+                ignore_conflicts=True,
+                batch_size=500,
+            )
+
+        lessons = self.get_queryset().filter(
+            timetable_entry_id__in=entry_ids,
+            lesson_date=lesson_date,
+        ).order_by("timetable_entry__period__sequence")
+        created_count = LessonSession.objects.filter(
+            timetable_entry_id__in=[entry.id for entry in missing_entries],
+            lesson_date=lesson_date,
+        ).count()
         return Response(
             {
                 "created": created_count,
